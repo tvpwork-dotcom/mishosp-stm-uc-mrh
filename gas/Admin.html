@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F4F8;color:#1E293B;font:15px/1.55 "Noto Sans Thai",sans-serif}
+.app{max-width:1100px;margin:auto;padding:14px}
+header{background:linear-gradient(135deg,#fff,#EFF6FF);border:1px solid #DBEAFE;border-left:5px solid #3B82F6;border-radius:12px;padding:14px 18px}
+h1{margin:0;color:#3B82F6;font-size:1.3rem}
+section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;border-radius:12px;padding:14px;margin-top:12px;overflow-x:auto}
+h2{margin:0 0 8px;font-size:1.05rem}
+label{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;font-weight:600}
+input,select,textarea,button{font:inherit}
+input[type=url],textarea{width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:8px;padding:8px}
+select{padding:5px 8px;border-radius:8px;border:1px solid #CBD5E1}
+button{border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;background:linear-gradient(90deg,#3B82F6,#0EA5E9);color:#fff;margin:4px 6px 4px 0}
+button.soft{background:#fff;color:#475569;border:1px solid #E2E8F0}
+button:disabled{opacity:.5;cursor:wait}
+progress{width:100%;height:14px}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th{background:#EFF6FF;color:#1E40AF;text-align:left;padding:6px 8px;white-space:nowrap}
+td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
+.ok{color:#047857;font-weight:700}.bad{color:#B91C1C;font-weight:700}.warn{color:#B45309}
+#msg{margin-top:10px;white-space:pre-line;font-weight:600}
+.hint{font-size:.82rem;color:#64748B}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>ผู้ดูแลข้อมูล Statement-UC</h1><div class="hint">กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div>
+<a id="source" target="_blank" rel="noopener">เปิดหน้า MIS สปสช.</a> · <a id="sheet" target="_blank" rel="noopener">เปิด Google ชีต</a></header>
+<section>
+  <h2>1. เลือกข้อมูล</h2>
+  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้เลือกปีและหน่วยบริการ และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องเลือก</p>
+  <label>ปีงบประมาณ <select id="year"></select></label><label>หน่วยบริการ <select id="hcode"></select></label>
+  <p><label>ไฟล์ Excel / CSV <input type="file" id="files" accept=".xlsx,.xls,.csv" multiple></label></p>
+  <p><label for="url">หรือลิงก์ (Google ชีต / ไฟล์บน Drive / ไฟล์ .xlsx)</label><input type="url" id="url" placeholder="https://"></p>
+  <p><label for="paste1">หรือวางทั้งหน้าจากเว็บ สปสช. (เลือกปีและหน่วยบริการ → กด “ดูทั้งหมด” → Ctrl+A, Ctrl+C → วางที่นี่) หรือวางเฉพาะตารางรายเดือน</label><textarea id="paste1" rows="6"></textarea>
+     <label for="paste2">ตารางกองทุนย่อย (เว้นว่างได้ถ้าวางทั้งหน้าแล้ว)</label><textarea id="paste2" rows="4"></textarea></p>
+  <button id="check">ตรวจสอบและแสดงตัวอย่าง</button>
+  <progress id="bar" value="0" max="100" hidden></progress>
+  <div id="msg" role="status"></div>
+</section>
+<section id="previewBox" hidden><h2>2. ตัวอย่างก่อนบันทึก</h2><div id="preview"></div><button id="commit">ยืนยันบันทึกลง Google Sheets</button></section>
+<section><h2>สถานะข้อมูลรายปีและหน่วยบริการ</h2><div class="hint">ช่อง “ยังไม่มี” คือชุดที่ยังไม่ได้นำเข้าหรือนำเข้าไม่สำเร็จ</div><div id="matrix"></div></section>
+<section><h2>ประวัติการอัปเดต</h2><div id="log"></div></section>
+<section><h2>เครื่องมือ</h2>
+  <button class="soft" data-export="STATEMENT_MONTHLY">ส่งออกรายเดือน CSV</button><button class="soft" data-export="STATEMENT_FUND">ส่งออกกองทุนย่อย CSV</button><button class="soft" data-export="STATEMENT_YEARLY">ส่งออกรายปี CSV</button>
+  <button class="soft" id="refresh">ให้หน้าเว็บอ่านชีตใหม่</button><button class="soft" id="restore">ย้อนกลับการบันทึกครั้งล่าสุด</button>
+</section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<?!= include_('AdminJs') ?>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ · จังหวัดแม่ฮ่องสอน</title>
+<script src="assets/js/site-gate.js"
+  data-status="https://health-checkup-mhs70.datamindsets.net/data/site-status-statement.json|https://raw.githubusercontent.com/tvpwork-dotcom/health-checkup-2570/main/docs/data/site-status-statement.json"
+  data-admin="https://script.google.com/macros/s/AKfycbwOtec7AlnYhO0QiipjzglMyPR_TsHF84-BT_3LhyKTRmnC1w6-LIP74cikquN4aN1O/exec"
+  data-auth="https://script.google.com/macros/s/AKfycbwISnVZpvV0HIrbc_ZemSvNsuwbZuTpX1sk-S9Pr34FGaOz9y-j_ptKTs8s0Y7jFEN83Q/exec"
+  data-members="https://script.google.com/macros/s/AKfycbxEAIAFJ9XjuKu3fIDbe6i9Sh7TzqvzLXOKr1HQSVKk_8MEy_irdsQaHIhoRBPHvXqugQ/exec"
+  data-title="ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="header-row">
+      <div class="brand">
+        <div class="brand-logo"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+        <div>
+          <div class="brand-kicker">NHSO STATEMENT-UC · ปีงบประมาณ 2566–2570</div>
+          <h1>ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ</h1>
+          <div class="badges"><span class="source"><i class="fa-solid fa-database"></i> สำนักงานหลักประกันสุขภาพแห่งชาติ</span><span class="credit"><i class="fa-solid fa-network-wired"></i> เครือข่ายบริการสุขภาพจังหวัดแม่ฮ่องสอน</span></div>
+        </div>
+      </div>
+      <div class="header-side"><div class="metabox"><div><span>ข้อมูล ณ</span><b id="asOf">N/A</b></div><div><span>หน่วยบริการ</span><b id="unitCount">N/A</b></div><div><span>แหล่งข้อมูล</span><b><a href="https://mishos.nhso.go.th/mis_hos/#/reports/statement" target="_blank" rel="noopener">MIS สปสช.</a></b></div></div></div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn btn-soft" id="btnPrint"><i class="fa-solid fa-print"></i> พิมพ์</button>
+      <button type="button" class="btn btn-soft" id="btnReload"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button>
+      <a class="btn btn-soft" id="btnAdmin" target="_blank" rel="noopener" hidden><i class="fa-solid fa-upload"></i> นำเข้า/อัปเดตข้อมูล</a>
+      <button type="button" class="btn btn-primary" id="btnAll"><i class="fa-solid fa-file-excel"></i> ส่งออก Excel (ตามตัวกรอง)</button>
+    </div>
+  </header>
+  <nav class="tabbar"><div class="cat-row" id="tabs"><button type="button" data-tab="overview"><i class="fa-solid fa-chart-pie"></i><span><b>ภาพรวม</b><small>ยอดชดเชยและสัดส่วน</small></span></button><button type="button" data-tab="trend"><i class="fa-solid fa-chart-line"></i><span><b>แนวโน้ม</b><small>รายเดือน/รายปี</small></span></button><button type="button" data-tab="compare"><i class="fa-solid fa-hospital"></i><span><b>เปรียบเทียบ รพ.</b><small>7 หน่วยบริการ</small></span></button><button type="button" data-tab="fund"><i class="fa-solid fa-layer-group"></i><span><b>กองทุนย่อย</b><small>อันดับและรายละเอียด</small></span></button><button type="button" data-tab="quality"><i class="fa-solid fa-file-excel"></i><span><b>ตรวจสอบและส่งออก</b><small>คุณภาพข้อมูล</small></span></button></div></nav>
+  <div class="filterbar" id="filters" hidden>
+    <label>ปีงบประมาณ <select id="fYear"></select></label>
+    <label>หน่วยบริการ <select id="fUnit"></select></label>
+    <label>เดือน <select id="fFrom"></select></label>
+    <label>ถึง <select id="fTo"></select></label>
+    <button type="button" class="btn btn-soft" id="fReset"><i class="fa-solid fa-filter-circle-xmark"></i> ล้างตัวกรอง</button>
+  </div>
+  <div class="note" id="note" hidden></div>
+  <main id="view"><div class="state-box">กำลังโหลดข้อมูล…</div></main>
+  <footer class="footer" id="foot">ที่มา: สำนักงานหลักประกันสุขภาพแห่งชาติ (Statement-UC)</footer>
+</div>
+<script src="config.js"></script>
+<script src="assets/js/calc.js"></script>
+<script src="assets/js/auth.js" data-site="statement" data-title="ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

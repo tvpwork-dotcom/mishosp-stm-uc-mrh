@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F4F8;color:#1E293B;font:15px/1.55 "Noto Sans Thai",sans-serif}
+.app{max-width:1100px;margin:auto;padding:14px}
+header{background:linear-gradient(135deg,#fff,#EFF6FF);border:1px solid #DBEAFE;border-left:5px solid #3B82F6;border-radius:12px;padding:14px 18px}
+h1{margin:0;color:#3B82F6;font-size:1.3rem}
+section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;border-radius:12px;padding:14px;margin-top:12px;overflow-x:auto}
+h2{margin:0 0 8px;font-size:1.05rem}
+label{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;font-weight:600}
+input,select,textarea,button{font:inherit}
+input[type=url],textarea{width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:8px;padding:8px}
+select{padding:5px 8px;border-radius:8px;border:1px solid #CBD5E1}
+button{border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;background:linear-gradient(90deg,#3B82F6,#0EA5E9);color:#fff;margin:4px 6px 4px 0}
+button.soft{background:#fff;color:#475569;border:1px solid #E2E8F0}
+button:disabled{opacity:.5;cursor:wait}
+progress{width:100%;height:14px}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th{background:#EFF6FF;color:#1E40AF;text-align:left;padding:6px 8px;white-space:nowrap}
+td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
+.ok{color:#047857;font-weight:700}.bad{color:#B91C1C;font-weight:700}.warn{color:#B45309}
+#msg{margin-top:10px;white-space:pre-line;font-weight:600}
+.hint{font-size:.82rem;color:#64748B}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>ผู้ดูแลข้อมูล Statement-UC</h1><div class="hint">กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div>
+<a id="source" target="_blank" rel="noopener">เปิดหน้า MIS สปสช.</a> · <a id="sheet" target="_blank" rel="noopener">เปิด Google ชีต</a></header>
+<section>
+  <h2>1. เลือกข้อมูล</h2>
+  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้เลือกปีและหน่วยบริการ และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องเลือก</p>
+  <label>ปีงบประมาณ <select id="year"></select></label><label>หน่วยบริการ <select id="hcode"></select></label>
+  <p><label>ไฟล์ Excel / CSV <input type="file" id="files" accept=".xlsx,.xls,.csv" multiple></label></p>
+  <p><label for="url">หรือลิงก์ (Google ชีต / ไฟล์บน Drive / ไฟล์ .xlsx)</label><input type="url" id="url" placeholder="https://"></p>
+  <p><label for="paste1">หรือวางทั้งหน้าจากเว็บ สปสช. (เลือกปีและหน่วยบริการ → กด “ดูทั้งหมด” → Ctrl+A, Ctrl+C → วางที่นี่) หรือวางเฉพาะตารางรายเดือน</label><textarea id="paste1" rows="6"></textarea>
+     <label for="paste2">ตารางกองทุนย่อย (เว้นว่างได้ถ้าวางทั้งหน้าแล้ว)</label><textarea id="paste2" rows="4"></textarea></p>
+  <button id="check">ตรวจสอบและแสดงตัวอย่าง</button>
+  <progress id="bar" value="0" max="100" hidden></progress>
+  <div id="msg" role="status"></div>
+</section>
+<section id="previewBox" hidden><h2>2. ตัวอย่างก่อนบันทึก</h2><div id="preview"></div><button id="commit">ยืนยันบันทึกลง Google Sheets</button></section>
+<section><h2>สถานะข้อมูลรายปีและหน่วยบริการ</h2><div class="hint">ช่อง “ยังไม่มี” คือชุดที่ยังไม่ได้นำเข้าหรือนำเข้าไม่สำเร็จ</div><div id="matrix"></div></section>
+<section><h2>ประวัติการอัปเดต</h2><div id="log"></div></section>
+<section><h2>เครื่องมือ</h2>
+  <button class="soft" data-export="STATEMENT_MONTHLY">ส่งออกรายเดือน CSV</button><button class="soft" data-export="STATEMENT_FUND">ส่งออกกองทุนย่อย CSV</button><button class="soft" data-export="STATEMENT_YEARLY">ส่งออกรายปี CSV</button>
+  <button class="soft" id="refresh">ให้หน้าเว็บอ่านชีตใหม่</button><button class="soft" id="restore">ย้อนกลับการบันทึกครั้งล่าสุด</button>
+</section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); }, batch = '', hospitals = {};
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  function table(head, rows) {
+    var t = el('table'), tr = el('tr'); head.forEach(function (h) { tr.appendChild(el('th', h)); }); t.appendChild(tr);
+    rows.forEach(function (r) { var x = el('tr'); r.forEach(function (v) { var td = el('td'); if (v && v.nodeType) td.appendChild(v); else td.textContent = v; x.appendChild(td); }); t.appendChild(x); });
+    return t;
+  }
+  function call(name) {
+    var args = [].slice.call(arguments, 1);
+    return new Promise(function (ok, fail) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fail); r[name].apply(r, args); });
+  }
+  function step(p, text) { $('bar').hidden = p === 0 || p === 100; $('bar').value = p; $('msg').textContent = text || ''; }
+  function busy(on) { document.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+  function fail(e) { busy(false); step(0, 'ไม่สำเร็จ: ' + (e.message || e)); }
+
+  function load() {
+    return call('apiAdminState').then(function (s) {
+      hospitals = s.hospitals; $('source').href = s.source; $('sheet').href = s.sheet;
+      var years = []; for (var y = s.thisYear; y >= s.first; y--) years.push(y);
+      var keepY = $('year').value, keepH = $('hcode').value;
+      $('year').replaceChildren(new Option('— เลือก —', ''), ...years.map(function (y) { return new Option(y, y); }));
+      $('hcode').replaceChildren(new Option('— เลือก —', ''), ...Object.keys(hospitals).sort().map(function (h) { return new Option(h + ' ' + hospitals[h], h); }));
+      $('year').value = keepY; $('hcode').value = keepH;
+      $('matrix').replaceChildren(table(['หน่วยบริการ'].concat(years.map(String)), Object.keys(hospitals).sort().map(function (h) {
+        return [h + ' ' + hospitals[h]].concat(years.map(function (y) { var x = s.sets[y + '|' + h]; return x ? el('span', x.at.slice(0, 10) || 'มีแล้ว', 'ok') : el('span', 'ยังไม่มี', 'warn'); }));
+      })));
+      $('log').replaceChildren(table(['Batch', 'เวลา', 'ปีงบ', 'รหัส', 'รายการ', 'สถานะ', 'รายละเอียด', 'วินาที'], s.log));
+    });
+  }
+  function fromWorkbook(wb, file) {
+    return wb.SheetNames.map(function (n) { return { name: file + ' › ' + n, values: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) }; });
+  }
+  function readFile(f) {
+    return f.arrayBuffer().then(function (buf) {
+      var wb = /\.csv$/i.test(f.name) ? XLSX.read(new TextDecoder().decode(buf).replace(/^\ufeff/, ''), { type: 'string', raw: true }) : XLSX.read(new Uint8Array(buf), { type: 'array' });
+      return fromWorkbook(wb, f.name);
+    });
+  }
+  function pasted(id, name) {
+    var t = $(id).value.trim();
+    return t ? [{ name: name, values: t.split(/\r?\n/).map(function (l) { return l.split('\t'); }) }] : [];
+  }
+  function collect() {
+    return Promise.all([].slice.call($('files').files).map(readFile)).then(function (lists) {
+      var tables = [].concat(...lists, pasted('paste1', 'ตารางรายเดือนที่วาง'), pasted('paste2', 'ตารางกองทุนที่วาง'));
+      var url = $('url').value.trim();
+      if (!url) return tables;
+      return call('apiFetch', url).then(function (r) {
+        return tables.concat(r.tables || fromWorkbook(XLSX.read(r.base64, { type: 'base64' }), 'ลิงก์'));
+      });
+    });
+  }
+  $('check').onclick = function () {
+    busy(true); batch = ''; $('previewBox').hidden = true; step(20, 'กำลังอ่านข้อมูล…');
+    collect().then(function (tables) {
+      if (!tables.length) throw new Error('ยังไม่ได้เลือกไฟล์ ลิงก์ หรือวางตาราง');
+      step(60, 'กำลังตรวจสอบ…');
+      return call('apiPreview', tables, { year: $('year').value, hcode: $('hcode').value });
+    }).then(function (r) {
+      busy(false); batch = r.batch; step(100, r.notes.join('\n'));
+      var good = r.sets.filter(function (s) { return !s.errors.length; }).length;
+      $('preview').replaceChildren(el('p', 'ผ่าน ' + good + ' ชุด · ไม่ผ่าน ' + (r.sets.length - good) + ' ชุด'), table(['ปีงบ', 'หน่วยบริการ', 'เดือน', 'กองทุน', 'ยอดรายเดือน', 'ยอดกองทุน', 'การบันทึก', 'ผลตรวจ'], r.sets.map(function (s) {
+        var res = el('div'); res.appendChild(el('div', s.errors.length ? 'ไม่ผ่าน' : 'ผ่าน', s.errors.length ? 'bad' : 'ok'));
+        s.errors.forEach(function (x) { res.appendChild(el('div', x, 'bad')); }); s.warnings.forEach(function (x) { res.appendChild(el('div', x, 'warn')); });
+        return [s.year, s.hcode + ' ' + s.name, s.months, s.funds, s.total.toLocaleString('th-TH'), s.fundTotal.toLocaleString('th-TH'), s.exists ? 'แทนที่ของเดิม' : 'เพิ่มใหม่', res];
+      })));
+      $('previewBox').hidden = false; $('commit').disabled = !good;
+    }).catch(fail);
+  };
+  $('commit').onclick = function () {
+    if (!confirm('บันทึกชุดที่ผ่านการตรวจลง Google Sheets ใช่ไหม')) return;
+    busy(true); step(70, 'กำลังสำรองและบันทึก…');
+    call('apiCommit', batch).then(function (r) {
+      busy(false); $('previewBox').hidden = true; ['files', 'url', 'paste1', 'paste2'].forEach(function (i) { $(i).value = ''; });
+      step(100, 'บันทึกแล้ว ' + r.saved + ' ชุด' + (r.failed ? ' · ไม่สำเร็จ ' + r.failed + ' ชุด (ดูประวัติ แล้วนำเข้าเฉพาะชุดนั้นใหม่)' : ''));
+      return load();
+    }).catch(fail);
+  };
+  document.querySelectorAll('[data-export]').forEach(function (b) {
+    b.onclick = function () {
+      call('apiExport', b.dataset.export).then(function (csv) {
+        var a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); a.download = b.dataset.export + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+      }).catch(fail);
+    };
+  });
+  $('refresh').onclick = function () { call('apiClearCache').then(function () { step(100, 'หน้าเว็บจะอ่านชีตใหม่เมื่อกดโหลดใหม่'); }).catch(fail); };
+  $('restore').onclick = function () {
+    if (!confirm('ย้อนข้อมูลกลับไปก่อนการบันทึกครั้งล่าสุดใช่ไหม')) return;
+    busy(true); call('apiRestore').then(function () { busy(false); step(100, 'ย้อนกลับแล้ว'); return load(); }).catch(fail);
+  };
+  load().catch(fail);
+})();
+</script>
+</body>
+</html>
