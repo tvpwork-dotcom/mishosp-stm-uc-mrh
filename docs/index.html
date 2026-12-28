@@ -12,7 +12,7 @@
   data-title="ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/style.css?v=0.3.0">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -35,24 +35,31 @@
       <button type="button" class="btn btn-soft" id="btnPrint"><i class="fa-solid fa-print"></i> พิมพ์</button>
       <button type="button" class="btn btn-soft" id="btnReload"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button>
       <a class="btn btn-soft" id="btnAdmin" target="_blank" rel="noopener" hidden><i class="fa-solid fa-upload"></i> นำเข้า/อัปเดตข้อมูล</a>
+      <button type="button" class="btn btn-soft" id="btnPng"><i class="fa-solid fa-image"></i> PNG ทั้งแท็บ</button>
+      <button type="button" class="btn btn-soft" id="btnPdf"><i class="fa-solid fa-file-pdf"></i> PDF ทั้งแท็บ</button>
       <button type="button" class="btn btn-primary" id="btnAll"><i class="fa-solid fa-file-excel"></i> ส่งออก Excel (ตามตัวกรอง)</button>
     </div>
   </header>
-  <nav class="tabbar"><div class="cat-row" id="tabs"><button type="button" data-tab="overview"><i class="fa-solid fa-chart-pie"></i><span><b>ภาพรวม</b><small>ยอดชดเชยและสัดส่วน</small></span></button><button type="button" data-tab="trend"><i class="fa-solid fa-chart-line"></i><span><b>แนวโน้ม</b><small>รายเดือน/รายปี</small></span></button><button type="button" data-tab="compare"><i class="fa-solid fa-hospital"></i><span><b>เปรียบเทียบ รพ.</b><small>7 หน่วยบริการ</small></span></button><button type="button" data-tab="fund"><i class="fa-solid fa-layer-group"></i><span><b>กองทุนย่อย</b><small>อันดับและรายละเอียด</small></span></button><button type="button" data-tab="quality"><i class="fa-solid fa-file-excel"></i><span><b>ตรวจสอบและส่งออก</b><small>คุณภาพข้อมูล</small></span></button></div></nav>
+  <nav class="tabbar"><div class="cat-row" id="tabs"><button type="button" data-tab="overview"><i class="fa-solid fa-chart-pie"></i><span><b>ภาพรวม</b><small>ยอดชดเชยและสัดส่วน</small></span></button><button type="button" data-tab="trend"><i class="fa-solid fa-chart-line"></i><span><b>แนวโน้ม</b><small>รายเดือน/รายปี</small></span></button><button type="button" data-tab="compare"><i class="fa-solid fa-hospital"></i><span><b>เปรียบเทียบ รพ.</b><small>7 หน่วยบริการ</small></span></button><button type="button" data-tab="fund"><i class="fa-solid fa-layer-group"></i><span><b>กองทุนย่อย</b><small>อันดับและรายละเอียด</small></span></button><button type="button" data-tab="multi"><i class="fa-solid fa-cubes"></i><span><b>วิเคราะห์หลายมิติ</b><small>เลือกแกนและรูปแบบเอง</small></span></button><button type="button" data-tab="quality"><i class="fa-solid fa-file-excel"></i><span><b>ตรวจสอบและส่งออก</b><small>คุณภาพข้อมูล</small></span></button></div></nav>
   <div class="filterbar" id="filters" hidden>
-    <label>ปีงบประมาณ <select id="fYear"></select></label>
-    <label>หน่วยบริการ <select id="fUnit"></select></label>
+    <label class="metric">แสดงยอด <select id="mMetric"></select></label>
+    <div id="fYear"></div>
+    <div id="fUnit"></div>
     <label>เดือน <select id="fFrom"></select></label>
     <label>ถึง <select id="fTo"></select></label>
-    <button type="button" class="btn btn-soft" id="fReset"><i class="fa-solid fa-filter-circle-xmark"></i> ล้างตัวกรอง</button>
+    <label title="ช่วยให้เห็นยอดน้อยเมื่อยอดต่างกันมาก"><input type="checkbox" id="mLog"> แกนลอการิทึม</label>
+    <button type="button" class="btn btn-soft" id="fReset"><i class="fa-solid fa-filter-circle-xmark"></i> ค่าเริ่มต้น</button>
+    <div class="fund-filters" id="fundFilters" hidden><div id="fCat"></div><div id="fFund"></div></div>
   </div>
   <div class="note" id="note" hidden></div>
   <main id="view"><div class="state-box">กำลังโหลดข้อมูล…</div></main>
   <footer class="footer" id="foot">ที่มา: สำนักงานหลักประกันสุขภาพแห่งชาติ (Statement-UC)</footer>
 </div>
 <script src="config.js"></script>
-<script src="assets/js/calc.js"></script>
+<script src="assets/js/calc.js?v=0.3.0"></script>
 <script src="assets/js/auth.js" data-site="statement" data-title="ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/multiselect.js?v=0.3.0"></script>
+<script src="assets/js/export.js?v=0.3.0"></script>
+<script src="assets/js/app.js?v=0.3.0"></script>
 </body>
 </html>

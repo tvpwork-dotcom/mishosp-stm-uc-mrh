@@ -84,3 +84,24 @@ test('วางทั้งหน้าเว็บ: อ่านปีและ
   assert.ok(fake().ctx.apiPreview(page(text(funds).slice(0, 16)), {}).sets[0].errors.some((e) => e.includes('ดูทั้งหมด')));
   assert.strictEqual(fake().ctx.apiPreview(page(text(funds)), { hcode: '10719' }).sets.length, 0);
 });
+test('ตัวกรองหลายปี หลายโรงพยาบาล หลายกองทุน และตารางไขว้: ยอดตรงกับรวมตรงจากแถว', () => {
+  const d = loaded().g.ask().data, cent = (v) => Math.round(v * 100);
+  const f = { years: [2568, 2569], units: ['11205', '11204'], funds: ['IP ในเขต', 'IP ข้ามเขต'] };
+  const want = d.funds.filter((r) => f.years.includes(r[0]) && f.units.includes(r[1]) && f.funds.includes(r[3]));
+  const rows = C.filterF(d, f), p = C.pivot(rows, (r) => r[3], (r) => r[0], C.addF);
+  assert.ok(want.length > 4);
+  assert.strictEqual(rows.length, want.length);
+  assert.strictEqual(cent(C.sum(rows, C.addF).paid), cent(want.reduce((a, r) => a + r[7], 0)));
+  let cells = 0; f.funds.forEach((n) => f.years.forEach((y) => { cells += (p.cell(n, y) || { paid: 0 }).paid; }));
+  assert.strictEqual(cent(cells), cent(C.sum(rows, C.addF).paid));
+  assert.strictEqual(C.filterF(d, { years: [], units: [], funds: [], cats: [] }).length, d.funds.length);
+  assert.strictEqual(C.filterM(d, { years: [2570], units: [], from: 1, to: 12 }).length, 21);
+});
+test('เทียบปีก่อนใช้เดือนชุดเดียวกัน แม้ไม่ได้เลือกปีก่อนไว้ และร้อยละต่างเป็นจุด', () => {
+  const d = loaded().g.ask().data, c = C.yoy(d, { years: [2570], units: [], from: 1, to: 12 }, 2570, 'paid');
+  assert.strictEqual(c.months, 3);
+  const q = (y) => d.monthly.filter((r) => r[0] === y && r[3] <= 3).reduce((a, r) => a + r[5], 0);
+  assert.ok(Math.abs(c.pct - (q(2570) - q(2569)) / q(2569) * 100) < 1e-6);
+  assert.strictEqual(C.delta(60, 50, 'rate'), 10);
+  assert.strictEqual(C.delta(1, 0, 'paid'), null);
+});

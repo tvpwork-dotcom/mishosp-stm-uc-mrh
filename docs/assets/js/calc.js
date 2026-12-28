@@ -20,17 +20,36 @@
     var m = new Map(); d.monthly.forEach(function (r) { m.set(r[1], r[2]); });
     return Array.from(m).sort(function (a, b) { return a[0].localeCompare(b[0]); });
   }
-  function filterM(d, f) {
-    return d.monthly.filter(function (r) { return (!f.year || r[0] === f.year) && (!f.unit || r[1] === f.unit) && r[3] >= f.from && r[3] <= f.to; });
+  /** ตัวกรอง: years/units/funds/cats เป็นอาร์เรย์ (ว่าง = ทั้งหมด) · year/unit เดี่ยวใช้ร่วมได้ */
+  function has(list, v) { return !list || !list.length || list.indexOf(v) >= 0; }
+  function base(r, f) { return (!f.year || r[0] === f.year) && (!f.unit || r[1] === f.unit) && has(f.years, r[0]) && has(f.units, r[1]); }
+  function filterM(d, f) { return d.monthly.filter(function (r) { return base(r, f) && r[3] >= f.from && r[3] <= f.to; }); }
+  function catOf(d, code) { return (d.categories || {})[code] || 'ไม่ระบุหมวด'; }
+  function filterF(d, f) { return d.funds.filter(function (r) { return base(r, f) && has(f.funds, r[3]) && (!f.cats || !f.cats.length || f.cats.indexOf(catOf(d, r[4])) >= 0); }); }
+  /** ค่าของตัวชี้วัด: calc / paid / pending / times / rate */
+  function value(t, metric) { return !t ? null : metric === 'rate' ? rate(t) : t[metric]; }
+  /** ตารางไขว้: key1, key2 คืนค่ากลุ่มของแถว · cells ใช้คีย์ JSON กันชื่อชนกัน */
+  function pivot(rows, key1, key2, add) {
+    var cells = group(rows, function (r) { return JSON.stringify([key1(r), key2(r)]); }, add);
+    return { a: group(rows, key1, add), b: group(rows, key2, add), cell: function (x, y) { return cells.get(JSON.stringify([x, y])); } };
   }
-  function filterF(d, f) { return d.funds.filter(function (r) { return (!f.year || r[0] === f.year) && (!f.unit || r[1] === f.unit); }); }
+  /** n อันดับแรกตามตัวชี้วัด ค่า null ไม่นำมาจัด */
+  function rank(map, metric, n) {
+    var list = Array.from(map.keys()).filter(function (k) { return value(map.get(k), metric) != null; })
+      .sort(function (x, y) { return value(map.get(y), metric) - value(map.get(x), metric); });
+    return n ? list.slice(0, n) : list;
+  }
+  function monthsOf(d, y) { return uniq(d.monthly.filter(function (r) { return r[0] === y; }).map(function (r) { return r[3]; })).length; }
+  /** เปลี่ยนแปลง: ร้อยละ (ยอด) หรือจุดร้อยละ (rate) */
+  function delta(now, before, metric) { return now == null || before == null ? null : metric === 'rate' ? now - before : before ? (now - before) / before * 100 : null; }
   /** เทียบปีก่อนด้วยเดือนชุดเดียวกับที่ปีนั้นมีข้อมูล */
-  function yoy(d, f, year) {
-    var cur = filterM(d, Object.assign({}, f, { year: year }));
+  function yoy(d, f, year, metric) {
+    metric = metric || 'calc';
+    var cur = filterM(d, Object.assign({}, f, { years: [], year: year }));
     var months = new Set(cur.map(function (r) { return r[3]; }));
-    var prev = filterM(d, Object.assign({}, f, { year: year - 1 })).filter(function (r) { return months.has(r[3]); });
+    var prev = filterM(d, Object.assign({}, f, { years: [], year: year - 1 })).filter(function (r) { return months.has(r[3]); });
     var a = sum(cur, addM), b = sum(prev, addM);
-    return { cur: a, prev: b, months: months.size, pct: a && b && b.calc ? (a.calc - b.calc) / b.calc * 100 : null };
+    return { cur: a, prev: b, months: months.size, pct: delta(value(a, metric), value(b, metric), metric) };
   }
   /** ผลรวมรายเดือนต้องตรงกับผลรวมกองทุนย่อย รายปีรายหน่วย (คลาดได้ไม่เกิน 1 บาท) */
   function reconcile(d) {
@@ -43,6 +62,6 @@
       return { year: Number(p[0]), code: p[1], name: names.get(p[1]) || p[1], monthly: a.calc, fund: b.calc, diff: diff, ok: diff <= 1 };
     });
   }
-  var api = { MONTHS: MONTHS, addM: addM, addF: addF, rate: rate, group: group, sum: sum, uniq: uniq, years: years, units: units, filterM: filterM, filterF: filterF, yoy: yoy, reconcile: reconcile };
+  var api = { MONTHS: MONTHS, addM: addM, addF: addF, rate: rate, group: group, sum: sum, uniq: uniq, years: years, units: units, filterM: filterM, filterF: filterF, value: value, pivot: pivot, rank: rank, monthsOf: monthsOf, delta: delta, catOf: catOf, yoy: yoy, reconcile: reconcile };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(this);
