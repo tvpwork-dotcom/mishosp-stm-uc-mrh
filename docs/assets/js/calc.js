@@ -42,12 +42,12 @@
   function monthsOf(d, y) { return uniq(d.monthly.filter(function (r) { return r[0] === y; }).map(function (r) { return r[3]; })).length; }
   /** เปลี่ยนแปลง: ร้อยละ (ยอด) หรือจุดร้อยละ (rate) */
   function delta(now, before, metric) { return now == null || before == null ? null : metric === 'rate' ? now - before : before ? (now - before) / before * 100 : null; }
-  /** เทียบปีก่อนด้วยเดือนชุดเดียวกับที่ปีนั้นมีข้อมูล */
-  function yoy(d, f, year, metric) {
+  /** เทียบปีก่อน (หรือปี before) ด้วยเดือนชุดเดียวกับที่ปีนั้นมีข้อมูล */
+  function yoy(d, f, year, metric, before) {
     metric = metric || 'calc';
     var cur = filterM(d, Object.assign({}, f, { years: [], year: year }));
     var months = new Set(cur.map(function (r) { return r[3]; }));
-    var prev = filterM(d, Object.assign({}, f, { years: [], year: year - 1 })).filter(function (r) { return months.has(r[3]); });
+    var prev = filterM(d, Object.assign({}, f, { years: [], year: before === undefined ? year - 1 : before || -1 })).filter(function (r) { return months.has(r[3]); });
     var a = sum(cur, addM), b = sum(prev, addM);
     return { cur: a, prev: b, months: months.size, pct: delta(value(a, metric), value(b, metric), metric) };
   }
