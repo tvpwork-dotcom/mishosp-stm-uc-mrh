@@ -151,7 +151,7 @@
       return new Chart(target, config);
     };
     /* กราฟที่มีจุดหรือแท่งมาก: จอแคบเลื่อนดูด้านข้างได้ ตัวเลขจึงไม่เบียด */
-    var need = horizontal && o.stacked && datasets.length > 1 ? 580 : horizontal || round || type === 'bubble' ? 0 : 90 + labels.length * (type === 'line' ? 52 : o.stacked ? 96 : Math.max(44, datasets.length * 14));
+    var need = horizontal && o.stacked && datasets.length > 1 ? 580 : horizontal || round || type === 'bubble' ? 0 : 90 + labels.length * (type === 'line' ? 47 : o.stacked ? 96 : Math.max(44, datasets.length * 14));
     $(id).parentNode.style.minWidth = need + 'px';
     charts.push(makers[id]($(id)));
     $(id).setAttribute('aria-label', labels.join(', '));
