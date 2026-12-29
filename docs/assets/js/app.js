@@ -550,7 +550,7 @@
   }
   function filters() {
     var ys = C.years(D);
-    MultiSelect($('fYear'), { label: 'ปีงบประมาณ', all: 'ทุกปี', show: 5, options: ys.map(function (y) { return [y, String(y)]; }), value: F.years, quick: [['5 ปีล่าสุด', lastYears(5)], ['3 ปีล่าสุด', lastYears(3)], ['2 ปีล่าสุด', lastYears(2)]] }, function (v) { F.years = v; render(); });
+    MultiSelect($('fYear'), { label: 'ปีงบประมาณ', all: 'ทุกปี', show: 5, options: ys.map(function (y) { return [y, String(y)]; }), value: F.years, quick: [5, 3, 2].filter(function (n) { return n < ys.length; }).map(function (n) { return [n + ' ปีล่าสุด', lastYears(n)]; }) }, function (v) { F.years = v; render(); });
     MultiSelect($('fUnit'), { label: 'โรงพยาบาล', all: 'ทุกโรงพยาบาล', options: units2(), value: F.units }, function (v) { F.units = v; render(); });
     var m = C.MONTHS.map(function (n, i) { return [i + 1, n]; });
     fill('fFrom', m, F.from); fill('fTo', m, F.to);
@@ -591,9 +591,16 @@
       if (r.auth === false) { localStorage.removeItem('ms-v2-session'); location.reload(); return; }
       if (!r.ok) return fail(r.message || 'โหลดข้อมูลไม่สำเร็จ');
       gate = window.MSTabs ? await window.MSTabs : null;
-      D = r.data; F = defaults();
+      D = r.data;
+      /* แสดงเฉพาะตั้งแต่ปีที่กำหนด ข้อมูลปีก่อนหน้ายังอยู่ครบในชีต */
+      var since = function (x) { return x[0] >= (cfg.minYear || 0); };
+      D.monthly = D.monthly.filter(since); D.funds = D.funds.filter(since);
+      if (!D.monthly.length) return fail('N/A ไม่มีข้อมูลตั้งแต่ปีงบประมาณ ' + cfg.minYear);
+      F = defaults();
       if (r.admin && cfg.dataAdminUrl) { $('btnAdmin').href = cfg.dataAdminUrl; $('btnAdmin').hidden = false; }
       $('asOf').textContent = thaiDate(D.asOf);
+      var all = C.years(D);
+      $('yearSpan').textContent = all[0] + (all.length > 1 ? '–' + all[all.length - 1] : '');
       $('unitCount').textContent = C.units(D).length + ' แห่ง';
       var last = C.years(D).slice(-1)[0];
       var n = C.uniq(D.monthly.filter(function (x) { return x[0] === last; }).map(function (x) { return x[3]; })).length;

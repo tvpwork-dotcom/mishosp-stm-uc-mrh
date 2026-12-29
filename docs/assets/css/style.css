@@ -189,3 +189,4 @@ tfoot td{background:#FBBF24;color:#422006}
 .ig-export .ig-points{margin-top:12px;padding:9px 14px}.ig-export .ig-points h3{font-size:21px}.ig-export .ig-points ol{grid-template-columns:minmax(0,1fr);gap:4px}.ig-export .ig-points li{font-size:18px}
 .ig-export .ig-foot{font-size:16px;margin-top:8px}
 .ig-export .ig-units .ig-item{max-height:130px}.ig-export .ig-years .ig-item{max-height:150px}.ig-export .ig-units,.ig-export .ig-years{align-content:flex-start}.ig-export .ig-units .ig-item,.ig-export .ig-years .ig-item{height:calc(25% - 8px);min-height:78px}.ig-export .ig-years .ig-item{height:calc(50% - 5px)}
+.ig-export .ig-years:not(:has(.ig-item:nth-child(4))) .ig-item{flex-basis:100%;height:calc(33.3% - 7px)}
