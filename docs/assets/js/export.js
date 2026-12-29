@@ -1,5 +1,5 @@
 /* ส่งออกการ์ดเป็น PNG / PDF (A4 แนวนอน) วาดเป็นภาพทั้งหน้าเพื่อให้ตัวอักษรไทยตรงกับหน้าจอ
- * Exporter.run({ kind:'png'|'pdf', parts:[{el, mode:'all'|'chart'|'table'}], drawChart(id, canvas), title, scope, foot, name }) */
+ * Exporter.run({ kind:'png'|'pdf'|'poster' (รูปเดียว 16:9), parts:[{el, mode:'all'|'chart'|'table'}], drawChart(id, canvas), title, scope, foot, name }) */
 (function () {
   'use strict';
   var LIBS = { html2canvas: 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', jspdf: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js' };
@@ -22,12 +22,13 @@
   async function shoot(part, drawChart) {
     var holder = document.createElement('div'), n = part.el.cloneNode(true), made = [];
     holder.className = 'export-holder'; holder.style.width = WIDTH + 'px';
-    drop(n, '.tools,.card-exp');
+    drop(n, '.tools,.card-exp,.ig-save');
     if (part.mode === 'chart') drop(n, '.table-wrap');
     if (part.mode === 'table') drop(n, '.chart-box,.analysis,.rank');
     holder.appendChild(n); document.body.appendChild(holder);
     try {
       var wide = Array.from(n.querySelectorAll('table')).reduce(function (m, t) { return Math.max(m, t.offsetWidth + 40); }, WIDTH);
+      if (n.classList.contains('ig')) wide = fit(n, holder);
       holder.style.width = wide + 'px';
       n.querySelectorAll('canvas').forEach(function (c) { var id = c.id; c.removeAttribute('id'); made.push(drawChart(id, c)); });
       var top = n.getBoundingClientRect().top, h = Math.ceil(n.getBoundingClientRect().height);
@@ -38,6 +39,26 @@
       var canvas = await html2canvas(n, { scale: scale, backgroundColor: '#ffffff', logging: false });
       return { canvas: canvas, scale: scale, w: wide, h: h, breaks: breaks, tables: tables };
     } finally { made.forEach(function (c) { if (c) c.destroy(); }); holder.remove(); }
+  }
+
+  /** จัดอินโฟกราฟิกเป็นแนวนอนสองคอลัมน์ ขยายความกว้างจนได้สัดส่วน 16:9 */
+  function fit(n, holder) {
+    var w = 1920;
+    n.classList.add('ig-export');
+    for (var i = 0; i < 10; i++) {
+      holder.style.width = w + 'px';
+      var next = Math.ceil(n.offsetHeight * 16 / 9);
+      if (next <= w + 2) break;
+      w = Math.ceil((w + next) / 2) + 2;
+    }
+    n.style.minHeight = Math.round(w * 9 / 16) + 'px';
+    return w;
+  }
+  function poster(s) {
+    var out = document.createElement('canvas'), W = 3840, H = 2160, k = Math.min(W / s.canvas.width, H / s.canvas.height), c = out.getContext('2d');
+    out.width = W; out.height = H; c.fillStyle = '#EFF8FF'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high';
+    c.drawImage(s.canvas, (W - s.canvas.width * k) / 2, (H - s.canvas.height * k) / 2, s.canvas.width * k, s.canvas.height * k);
+    return new Promise(function (ok, no) { out.toBlob(function (b) { if (b) ok(b); else no(new Error('ภาพใหญ่เกินไป')); }, 'image/png'); });
   }
 
   function pager(o, limit, emit) {
@@ -98,6 +119,10 @@
       say('กำลังเตรียมไฟล์…');
       await lib('html2canvas'); if (o.kind === 'pdf') await lib('jspdf');
       if (document.fonts) await document.fonts.ready;
+      if (o.kind === 'poster') {
+        say('กำลังสร้างรูป 16:9…'); await new Promise(function (r) { setTimeout(r, 30); });
+        download(await poster(await shoot(o.parts[0], o.drawChart)), o.name + '.png'); box.remove(); return;
+      }
       var pdf = o.kind === 'pdf' ? new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true }) : null, count = 0, pngs = [];
       var p = pager(o, pdf ? PDF_H : PNG_H, async function (canvas) {
         count++;
