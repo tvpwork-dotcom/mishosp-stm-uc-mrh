@@ -23,7 +23,14 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}
 th{background:#EFF6FF;color:#1E40AF;text-align:left;padding:6px 8px;white-space:nowrap}
 td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
 .ok{color:#047857;font-weight:700}.bad{color:#B91C1C;font-weight:700}.warn{color:#B45309}
-#msg{margin-top:10px;white-space:pre-line;font-weight:600}
+#pickMsg,#msg{margin-top:10px;white-space:pre-line;font-weight:600}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pick{border:1px solid #E2E8F0;border-radius:10px;padding:12px}
+.pick>label{display:flex;margin:0 0 8px;gap:9px}.pick>label b{flex:none;width:28px;height:28px;border-radius:50%;color:#fff;text-align:center;line-height:28px}
+.pick>label small{font-weight:400;color:#64748B}
+.pick textarea{height:170px;background:#F8FAFC;font:1.1rem/1.6 ui-monospace,Consolas,"Noto Sans Thai",monospace;resize:vertical}
+.pick button{background:#E8EEF7;color:#1E293B}.pick button:first-of-type{background:#DDF3F0;color:#0F766E}
+.pick output{display:block;font-size:.82rem;min-height:1.4em;overflow-wrap:anywhere}
 .hint{font-size:.82rem;color:#64748B}
 </style>
 </head>
@@ -32,9 +39,29 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
 <header><h1>ผู้ดูแลข้อมูล Statement-UC</h1><div class="hint">กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div>
 <a id="source" target="_blank" rel="noopener">เปิดหน้า MIS สปสช.</a> · <a id="sheet" target="_blank" rel="noopener">เปิด Google ชีต</a></header>
 <section>
-  <h2>1. เลือกข้อมูล</h2>
-  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้เลือกปีและหน่วยบริการ และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องเลือก</p>
-  <label>ปีงบประมาณ <select id="year"></select></label><label>หน่วยบริการ <select id="hcode"></select></label>
+  <h2>1. ระบุข้อมูลที่ต้องการ</h2>
+  <p class="hint">ใส่ได้หลายค่า บรรทัดละหนึ่งค่า หรือคั่นด้วยเว้นวรรคหรือจุลภาค · ใส่เป็นช่วงได้ เช่น 2568-2570 หรือ ต.ค.-ธ.ค. · เว้นว่าง = ทั้งหมด</p>
+  <div class="picks">
+    <div class="pick"><label for="hcode"><b style="background:#0F9D6B">1</b><span>รหัสหน่วยบริการ <small>5 หลัก</small></span></label>
+      <textarea id="hcode" spellcheck="false" placeholder="11205"></textarea>
+      <button type="button" data-paste="hcode">วาง</button><button type="button" data-sort="hcode">จัดเรียง</button><button type="button" data-clear="hcode">ล้าง</button>
+      <output id="hcodeOut" for="hcode"></output></div>
+    <div class="pick"><label for="year"><b style="background:#7C3AED">2</b><span>ปีงบประมาณ <small>พ.ศ.</small></span></label>
+      <textarea id="year" spellcheck="false" placeholder="2570"></textarea>
+      <button type="button" data-paste="year">วาง</button><button type="button" data-sort="year">จัดเรียง</button><button type="button" data-clear="year">ล้าง</button>
+      <output id="yearOut" for="year"></output></div>
+    <div class="pick"><label for="month"><b style="background:#EA580C">3</b><span>เดือน <small>ชื่อย่อ หรือเลข 1-12 (1 = ม.ค.)</small></span></label>
+      <textarea id="month" spellcheck="false" placeholder="ต.ค."></textarea>
+      <button type="button" data-paste="month">วาง</button><button type="button" data-sort="month">จัดเรียง</button><button type="button" data-clear="month">ล้าง</button>
+      <output id="monthOut" for="month"></output></div>
+  </div>
+  <p><button id="download">ดาวน์โหลด Excel ตามที่ระบุ</button> <button class="soft" data-csv="monthly">CSV รายเดือน</button><button class="soft" data-csv="fund">CSV กองทุนย่อย</button></p>
+  <div class="hint">ดาวน์โหลดจากข้อมูลที่นำเข้าไว้ใน Google ชีตแล้ว · กองทุนย่อยเป็นยอดทั้งปี ไม่แยกเดือน</div>
+  <div id="pickMsg" role="status"></div>
+</section>
+<section>
+  <h2>2. นำเข้าข้อมูล</h2>
+  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้ใส่รหัสหน่วยบริการและปีในกล่องด้านบนอย่างละหนึ่งค่า และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องใส่</p>
   <p><label>ไฟล์ Excel / CSV <input type="file" id="files" accept=".xlsx,.xls,.csv" multiple></label></p>
   <p><label for="url">หรือลิงก์ (Google ชีต / ไฟล์บน Drive / ไฟล์ .xlsx)</label><input type="url" id="url" placeholder="https://"></p>
   <p><label for="paste1">หรือวางทั้งหน้าจากเว็บ สปสช. (เลือกปีและหน่วยบริการ → กด “ดูทั้งหมด” → Ctrl+A, Ctrl+C → วางที่นี่) หรือวางเฉพาะตารางรายเดือน</label><textarea id="paste1" rows="6"></textarea>
@@ -43,7 +70,7 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
   <progress id="bar" value="0" max="100" hidden></progress>
   <div id="msg" role="status"></div>
 </section>
-<section id="previewBox" hidden><h2>2. ตัวอย่างก่อนบันทึก</h2><div id="preview"></div><button id="commit">ยืนยันบันทึกลง Google Sheets</button></section>
+<section id="previewBox" hidden><h2>3. ตัวอย่างก่อนบันทึก</h2><div id="preview"></div><button id="commit">ยืนยันบันทึกลง Google Sheets</button></section>
 <section><h2>สถานะข้อมูลรายปีและหน่วยบริการ</h2><div class="hint">ช่อง “ยังไม่มี” คือชุดที่ยังไม่ได้นำเข้าหรือนำเข้าไม่สำเร็จ</div><div id="matrix"></div></section>
 <section><h2>ประวัติการอัปเดต</h2><div id="log"></div></section>
 <section><h2>เครื่องมือ</h2>
@@ -55,7 +82,9 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
 <script>
 (function () {
   'use strict';
-  var $ = function (id) { return document.getElementById(id); }, batch = '', hospitals = {};
+  var $ = function (id) { return document.getElementById(id); }, batch = '', hospitals = {}, years = [];
+  var MONTHS = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
+  var FULL = ['ตุลาคม', 'พฤศจิกายน', 'ธันวาคม', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน'];
   function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
   function table(head, rows) {
     var t = el('table'), tr = el('tr'); head.forEach(function (h) { tr.appendChild(el('th', h)); }); t.appendChild(tr);
@@ -70,14 +99,121 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
   function busy(on) { document.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
   function fail(e) { busy(false); step(0, 'ไม่สำเร็จ: ' + (e.message || e)); }
 
+  /* ---------- กล่องข้อความ: รหัสหน่วยบริการ ปี เดือน ---------- */
+  var BOXES = ['hcode', 'year', 'month'];
+  function one(id, t) {
+    if (id === 'hcode') return hospitals[t] ? t : null;
+    if (id === 'year') return years.indexOf(Number(t)) >= 0 ? Number(t) : null;
+    if (/^\d{1,2}$/.test(t)) return Number(t) >= 1 && Number(t) <= 12 ? (Number(t) + 2) % 12 + 1 : null;
+    var k = t.replace(/\./g, ''), n = MONTHS.map(function (m) { return m.replace(/\./g, ''); }).indexOf(k);
+    return (n < 0 ? FULL.indexOf(k) : n) + 1 || null;
+  }
+  /** อ่านกล่อง: values = ค่าที่ถูกต้องไม่ซ้ำ เรียงแล้ว (เดือน = ลำดับในปีงบ ต.ค.=1) · bad = ค่าที่อ่านไม่ได้ */
+  function read(id) {
+    var text = $(id).value.replace(/[๐-๙]/g, function (c) { return '๐๑๒๓๔๕๖๗๘๙'.indexOf(c); }).replace(/[ \t]*[-–—][ \t]*/g, '-'), got = {}, bad = [];
+    text.split(/[\s,;]+/).filter(String).forEach(function (t) {
+      var p = t.split('-'), a = one(id, p[0]), b = p.length > 1 ? one(id, p[1]) : a;
+      if (a === null || b === null || p.length > 2 || (p.length > 1 && (id === 'hcode' || a > b))) return bad.push(t);
+      if (id === 'hcode') got[a] = a; else for (var v = a; v <= b; v++) got[v] = v;
+    });
+    return { values: Object.keys(got).sort(function (x, y) { return x - y; }).map(function (k) { return got[k]; }), bad: bad };
+  }
+  function label(id, v) { return id === 'hcode' ? v + ' ' + hospitals[v] : id === 'month' ? MONTHS[v - 1] : String(v); }
+  function show(id) {
+    var r = read(id), out = $(id + 'Out');
+    out.className = r.bad.length ? 'bad' : r.values.length ? 'ok' : '';
+    out.textContent = r.bad.length ? 'ไม่รู้จัก: ' + r.bad.join(', ') : r.values.length ? r.values.length + ' รายการ: ' + r.values.map(function (v) { return label(id, v); }).join(', ') : 'เว้นว่าง = ทั้งหมด';
+    return r;
+  }
+  function picks() {
+    var all = { hcode: Object.keys(hospitals).sort(), year: years.slice().reverse(), month: MONTHS.map(function (_, i) { return i + 1; }) }, out = {};
+    BOXES.forEach(function (id) {
+      var r = show(id);
+      if (r.bad.length) { $(id).focus(); throw new Error('มีค่าที่อ่านไม่ได้: ' + r.bad.join(', ')); }
+      out[id] = r.values.length ? r.values : all[id]; out[id + 'Set'] = r.values;
+    });
+    return out;
+  }
+  BOXES.forEach(function (id) { $(id).oninput = function () { show(id); }; });
+  document.querySelectorAll('[data-sort]').forEach(function (b) {
+    b.onclick = function () { var id = b.dataset.sort, r = show(id); $(id).value = r.values.map(function (v) { return id === 'month' ? MONTHS[v - 1] : v; }).concat(r.bad).join('\n'); show(id); };
+  });
+  document.querySelectorAll('[data-clear]').forEach(function (b) { b.onclick = function () { $(b.dataset.clear).value = ''; show(b.dataset.clear); $(b.dataset.clear).focus(); }; });
+  document.querySelectorAll('[data-paste]').forEach(function (b) {
+    b.onclick = function () {
+      var t = $(b.dataset.paste), manual = function () { t.focus(); say('เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด กรุณากด Ctrl+V ในกล่อง', 'warn'); };
+      if (!navigator.clipboard || !navigator.clipboard.readText) return manual();
+      navigator.clipboard.readText().then(function (x) { t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + x.trim(); show(t.id); say(''); }, manual);
+    };
+  });
+  function say(text, cls) { $('pickMsg').className = cls || ''; $('pickMsg').textContent = text; }
+
+  /* ---------- ดาวน์โหลดตามที่ระบุ ---------- */
+  function rowsOf(csv) {
+    var wb = XLSX.read(csv, { type: 'string', raw: true }), v = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }), head = v[0];
+    return { head: head, rows: v.slice(1).map(function (r) { return r.map(function (c, i) { return /^(ปี|ลำดับ|จำนวน|ยอด|ร้อยละ)/.test(head[i]) && c !== '' && isFinite(Number(c)) ? Number(c) : c; }); }) };
+  }
+  function gather() {
+    var p = picks();
+    return Promise.all([call('apiExport', 'STATEMENT_MONTHLY'), call('apiExport', 'STATEMENT_FUND')]).then(function (csv) {
+      var m = rowsOf(csv[0]), f = rowsOf(csv[1]), have = {}, missing = [];
+      var hit = function (y, h) { return p.year.indexOf(Number(y)) >= 0 && p.hcode.indexOf(String(h)) >= 0; };
+      m.rows = m.rows.filter(function (r) { return hit(r[0], r[4]) && p.month.indexOf(Number(r[3])) >= 0; });
+      f.rows = f.rows.filter(function (r) { return hit(r[0], r[1]); });
+      m.rows.forEach(function (r) { have[r[0] + '|' + r[4] + '|' + r[3]] = 1; });
+      p.year.forEach(function (y) { p.hcode.forEach(function (h) {
+        var gone = p.month.filter(function (k) { return !have[y + '|' + h + '|' + k]; });
+        if (gone.length) missing.push([y, h, hospitals[h], gone.map(function (k) { return MONTHS[k - 1]; }).join(', ')]);
+      }); });
+      return { p: p, monthly: m, fund: f, missing: missing };
+    });
+  }
+  function save(blob, d, ext) {
+    var part = function (id, all) { var v = d.p[id + 'Set']; return !v.length ? all : v.length > 3 ? v.length + (id === 'hcode' ? 'units' : 'years') : v.join('-'); };
+    var months = d.p.monthSet.length ? '_' + d.p.monthSet.length + 'months' : '';
+    var a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'statement-uc_' + part('hcode', 'all-units') + '_' + part('year', 'all-years') + months + ext;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
+  function run(make) {
+    busy(true); say('กำลังเตรียมไฟล์…');
+    Promise.resolve().then(gather).then(function (d) {
+      if (!d.monthly.rows.length && !d.fund.rows.length) throw new Error('ไม่มีข้อมูลตามที่ระบุ');
+      var n = make(d); busy(false);
+      say('ดาวน์โหลดแล้ว ' + n + (d.missing.length ? '\nยังไม่มีข้อมูลบางเดือน: ' + d.missing.slice(0, 8).map(function (r) { return r[1] + ' ' + r[2] + ' ปี ' + r[0] + ' (' + r[3] + ')'; }).join(' · ') + (d.missing.length > 8 ? ' และอีก ' + (d.missing.length - 8) + ' ชุด' : '') : ''), d.missing.length ? 'warn' : 'ok');
+    }).catch(function (e) { busy(false); say('ไม่สำเร็จ: ' + (e.message || e), 'bad'); });
+  }
+  var count = function (d) { return 'รายเดือน ' + d.monthly.rows.length + ' แถว'; }, countF = function (d) { return 'กองทุนย่อย ' + d.fund.rows.length + ' แถว'; };
+  function sheetOf(t) {
+    var ws = XLSX.utils.aoa_to_sheet([t.head].concat(t.rows));
+    ws['!cols'] = t.head.map(function (h) { return { wch: /ชื่อ/.test(h) ? 34 : 18 }; });
+    t.rows.forEach(function (r, i) { r.forEach(function (v, c) { if (typeof v === 'number' && /^(ยอด|ร้อยละ)/.test(t.head[c])) ws[XLSX.utils.encode_cell({ r: i + 1, c: c })].z = '#,##0.00'; }); });
+    return ws;
+  }
+  $('download').onclick = function () {
+    run(function (d) {
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, sheetOf(d.monthly), 'รายเดือน');
+      XLSX.utils.book_append_sheet(wb, sheetOf(d.fund), 'กองทุนย่อย (ทั้งปี)');
+      if (d.missing.length) XLSX.utils.book_append_sheet(wb, sheetOf({ head: ['ปีงบประมาณ', 'รหัสหน่วยบริการ', 'ชื่อหน่วยบริการ', 'เดือนที่ยังไม่มีข้อมูล'], rows: d.missing }), 'ยังไม่มีข้อมูล');
+      save(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), d, '.xlsx');
+      return count(d) + ' · ' + countF(d);
+    });
+  };
+  document.querySelectorAll('[data-csv]').forEach(function (b) {
+    b.onclick = function () {
+      run(function (d) {
+        var k = b.dataset.csv, t = d[k];
+        save(new Blob(['\ufeff' + XLSX.utils.sheet_to_csv(XLSX.utils.aoa_to_sheet([t.head].concat(t.rows)))], { type: 'text/csv;charset=utf-8' }), d, k === 'fund' ? '_fund.csv' : '_monthly.csv');
+        return k === 'fund' ? countF(d) : count(d);
+      });
+    };
+  });
+
   function load() {
     return call('apiAdminState').then(function (s) {
       hospitals = s.hospitals; $('source').href = s.source; $('sheet').href = s.sheet;
-      var years = []; for (var y = s.thisYear; y >= s.first; y--) years.push(y);
-      var keepY = $('year').value, keepH = $('hcode').value;
-      $('year').replaceChildren(new Option('— เลือก —', ''), ...years.map(function (y) { return new Option(y, y); }));
-      $('hcode').replaceChildren(new Option('— เลือก —', ''), ...Object.keys(hospitals).sort().map(function (h) { return new Option(h + ' ' + hospitals[h], h); }));
-      $('year').value = keepY; $('hcode').value = keepH;
+      years = []; for (var y = s.thisYear; y >= s.first; y--) years.push(y);
+      BOXES.forEach(show);
       $('matrix').replaceChildren(table(['หน่วยบริการ'].concat(years.map(String)), Object.keys(hospitals).sort().map(function (h) {
         return [h + ' ' + hospitals[h]].concat(years.map(function (y) { var x = s.sets[y + '|' + h]; return x ? el('span', x.at.slice(0, 10) || 'มีแล้ว', 'ok') : el('span', 'ยังไม่มี', 'warn'); }));
       })));
@@ -109,12 +245,15 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
   }
   $('check').onclick = function () {
     busy(true); batch = ''; $('previewBox').hidden = true; step(20, 'กำลังอ่านข้อมูล…');
-    collect().then(function (tables) {
+    var p;
+    Promise.resolve().then(function () { p = picks(); return collect(); }).then(function (tables) {
       if (!tables.length) throw new Error('ยังไม่ได้เลือกไฟล์ ลิงก์ หรือวางตาราง');
       step(60, 'กำลังตรวจสอบ…');
-      return call('apiPreview', tables, { year: $('year').value, hcode: $('hcode').value });
+      return call('apiPreview', tables, { year: p.yearSet.length === 1 ? p.yearSet[0] : '', hcode: p.hcodeSet.length === 1 ? p.hcodeSet[0] : '' });
     }).then(function (r) {
-      busy(false); batch = r.batch; step(100, r.notes.join('\n'));
+      busy(false); batch = r.batch; 
+      var other = r.sets.filter(function (s) { return p.year.indexOf(Number(s.year)) < 0 || p.hcode.indexOf(String(s.hcode)) < 0; });
+      step(100, r.notes.concat(other.length ? ['มีชุดที่ไม่อยู่ในรหัสหรือปีที่ระบุไว้: ' + other.map(function (s) { return s.hcode + ' ปี ' + s.year; }).join(', ')] : []).join('\n'));
       var good = r.sets.filter(function (s) { return !s.errors.length; }).length;
       $('preview').replaceChildren(el('p', 'ผ่าน ' + good + ' ชุด · ไม่ผ่าน ' + (r.sets.length - good) + ' ชุด'), table(['ปีงบ', 'หน่วยบริการ', 'เดือน', 'กองทุน', 'ยอดรายเดือน', 'ยอดกองทุน', 'การบันทึก', 'ผลตรวจ'], r.sets.map(function (s) {
         var res = el('div'); res.appendChild(el('div', s.errors.length ? 'ไม่ผ่าน' : 'ผ่าน', s.errors.length ? 'bad' : 'ok'));

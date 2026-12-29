@@ -23,7 +23,14 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}
 th{background:#EFF6FF;color:#1E40AF;text-align:left;padding:6px 8px;white-space:nowrap}
 td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
 .ok{color:#047857;font-weight:700}.bad{color:#B91C1C;font-weight:700}.warn{color:#B45309}
-#msg{margin-top:10px;white-space:pre-line;font-weight:600}
+#pickMsg,#msg{margin-top:10px;white-space:pre-line;font-weight:600}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pick{border:1px solid #E2E8F0;border-radius:10px;padding:12px}
+.pick>label{display:flex;margin:0 0 8px;gap:9px}.pick>label b{flex:none;width:28px;height:28px;border-radius:50%;color:#fff;text-align:center;line-height:28px}
+.pick>label small{font-weight:400;color:#64748B}
+.pick textarea{height:170px;background:#F8FAFC;font:1.1rem/1.6 ui-monospace,Consolas,"Noto Sans Thai",monospace;resize:vertical}
+.pick button{background:#E8EEF7;color:#1E293B}.pick button:first-of-type{background:#DDF3F0;color:#0F766E}
+.pick output{display:block;font-size:.82rem;min-height:1.4em;overflow-wrap:anywhere}
 .hint{font-size:.82rem;color:#64748B}
 </style>
 </head>
@@ -32,9 +39,29 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
 <header><h1>ผู้ดูแลข้อมูล Statement-UC</h1><div class="hint">กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง</div>
 <a id="source" target="_blank" rel="noopener">เปิดหน้า MIS สปสช.</a> · <a id="sheet" target="_blank" rel="noopener">เปิด Google ชีต</a></header>
 <section>
-  <h2>1. เลือกข้อมูล</h2>
-  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้เลือกปีและหน่วยบริการ และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องเลือก</p>
-  <label>ปีงบประมาณ <select id="year"></select></label><label>หน่วยบริการ <select id="hcode"></select></label>
+  <h2>1. ระบุข้อมูลที่ต้องการ</h2>
+  <p class="hint">ใส่ได้หลายค่า บรรทัดละหนึ่งค่า หรือคั่นด้วยเว้นวรรคหรือจุลภาค · ใส่เป็นช่วงได้ เช่น 2568-2570 หรือ ต.ค.-ธ.ค. · เว้นว่าง = ทั้งหมด</p>
+  <div class="picks">
+    <div class="pick"><label for="hcode"><b style="background:#0F9D6B">1</b><span>รหัสหน่วยบริการ <small>5 หลัก</small></span></label>
+      <textarea id="hcode" spellcheck="false" placeholder="11205"></textarea>
+      <button type="button" data-paste="hcode">วาง</button><button type="button" data-sort="hcode">จัดเรียง</button><button type="button" data-clear="hcode">ล้าง</button>
+      <output id="hcodeOut" for="hcode"></output></div>
+    <div class="pick"><label for="year"><b style="background:#7C3AED">2</b><span>ปีงบประมาณ <small>พ.ศ.</small></span></label>
+      <textarea id="year" spellcheck="false" placeholder="2570"></textarea>
+      <button type="button" data-paste="year">วาง</button><button type="button" data-sort="year">จัดเรียง</button><button type="button" data-clear="year">ล้าง</button>
+      <output id="yearOut" for="year"></output></div>
+    <div class="pick"><label for="month"><b style="background:#EA580C">3</b><span>เดือน <small>ชื่อย่อ หรือเลข 1-12 (1 = ม.ค.)</small></span></label>
+      <textarea id="month" spellcheck="false" placeholder="ต.ค."></textarea>
+      <button type="button" data-paste="month">วาง</button><button type="button" data-sort="month">จัดเรียง</button><button type="button" data-clear="month">ล้าง</button>
+      <output id="monthOut" for="month"></output></div>
+  </div>
+  <p><button id="download">ดาวน์โหลด Excel ตามที่ระบุ</button> <button class="soft" data-csv="monthly">CSV รายเดือน</button><button class="soft" data-csv="fund">CSV กองทุนย่อย</button></p>
+  <div class="hint">ดาวน์โหลดจากข้อมูลที่นำเข้าไว้ใน Google ชีตแล้ว · กองทุนย่อยเป็นยอดทั้งปี ไม่แยกเดือน</div>
+  <div id="pickMsg" role="status"></div>
+</section>
+<section>
+  <h2>2. นำเข้าข้อมูล</h2>
+  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้ใส่รหัสหน่วยบริการและปีในกล่องด้านบนอย่างละหนึ่งค่า และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องใส่</p>
   <p><label>ไฟล์ Excel / CSV <input type="file" id="files" accept=".xlsx,.xls,.csv" multiple></label></p>
   <p><label for="url">หรือลิงก์ (Google ชีต / ไฟล์บน Drive / ไฟล์ .xlsx)</label><input type="url" id="url" placeholder="https://"></p>
   <p><label for="paste1">หรือวางทั้งหน้าจากเว็บ สปสช. (เลือกปีและหน่วยบริการ → กด “ดูทั้งหมด” → Ctrl+A, Ctrl+C → วางที่นี่) หรือวางเฉพาะตารางรายเดือน</label><textarea id="paste1" rows="6"></textarea>
@@ -43,7 +70,7 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
   <progress id="bar" value="0" max="100" hidden></progress>
   <div id="msg" role="status"></div>
 </section>
-<section id="previewBox" hidden><h2>2. ตัวอย่างก่อนบันทึก</h2><div id="preview"></div><button id="commit">ยืนยันบันทึกลง Google Sheets</button></section>
+<section id="previewBox" hidden><h2>3. ตัวอย่างก่อนบันทึก</h2><div id="preview"></div><button id="commit">ยืนยันบันทึกลง Google Sheets</button></section>
 <section><h2>สถานะข้อมูลรายปีและหน่วยบริการ</h2><div class="hint">ช่อง “ยังไม่มี” คือชุดที่ยังไม่ได้นำเข้าหรือนำเข้าไม่สำเร็จ</div><div id="matrix"></div></section>
 <section><h2>ประวัติการอัปเดต</h2><div id="log"></div></section>
 <section><h2>เครื่องมือ</h2>
