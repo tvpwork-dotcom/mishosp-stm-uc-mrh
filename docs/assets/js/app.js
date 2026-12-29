@@ -677,13 +677,17 @@
 
   /* ---------- โครงหน้า ---------- */
   var RENDER = { overview: overview, trend: trend, compare: compare, fund: fund, multi: multi, quality: quality };
-  function hidden(id) { return !!(gate && gate.has(id)); }
+  /* รหัสแท็บในระบบเปิด-ปิด: 'claim/fund' = แท็บย่อยในแท็บหลัก · 'claim' = ทั้งแท็บหลัก */
+  var GROUP_IDS = ['claim', 'statement'];
+  function hidden(id, g) { return !!(gate && gate.has((g || group) + '/' + id)); }
+  function groupOff(g) { return TABS.every(function (t) { return hidden(t, g); }); }
   function render() {
     if (!D) return;
     charts.forEach(function (c) { c.destroy(); }); charts = []; makers = {}; sheets = [];
-    document.querySelectorAll('#groups button').forEach(function (b) { b.classList.toggle('active', b.dataset.group === group); });
+    if (GROUP_IDS.every(groupOff)) { document.querySelectorAll('#groups button,#tabs button').forEach(function (b) { b.hidden = true; }); view.innerHTML = '<div class="state-box">ผู้ดูแลปิดทุกแท็บอยู่</div>'; return; }
+    if (groupOff(group)) group = GROUP_IDS.filter(function (g) { return !groupOff(g); })[0];
+    document.querySelectorAll('#groups button').forEach(function (b) { b.hidden = groupOff(b.dataset.group); b.classList.toggle('active', b.dataset.group === group); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.hidden = hidden(b.dataset.tab); b.classList.toggle('active', b.dataset.tab === tab); });
-    if (TABS.every(hidden)) { view.innerHTML = '<div class="state-box">ผู้ดูแลปิดทุกแท็บอยู่</div>'; return; }
     if (hidden(tab)) { tab = TABS.filter(function (t) { return !hidden(t); })[0]; return render(); }
     $('fundFilters').hidden = !isFund();
     $('mMetric').parentNode.hidden = tab === 'quality' || metrics().length < 2;
