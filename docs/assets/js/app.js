@@ -32,8 +32,8 @@
   function catColor(c) { return COLORS[catIndex(c) % COLORS.length]; }
   function yearIndex(y) { return C.years(D).indexOf(y); }
   function thaiDate(v) {
-    var x = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)/.exec(v || '');
-    return x ? Number(x[3]) + ' ' + C.MONTHS[(Number(x[2]) + 2) % 12] + ' ' + (Number(x[1]) + 543) + ' เวลา ' + x[4] + ' น.' : v || 'N/A';
+    var x = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))?/.exec(v || '');
+    return x ? Number(x[3]) + ' ' + C.MONTHS[(Number(x[2]) + 2) % 12] + ' ' + (Number(x[1]) + 543) + (x[4] ? ' เวลา ' + x[4] + ' น.' : '') : v || 'N/A';
   }
   /* แยกตัวเลขกับหน่วย เพื่อให้ตัวเลขใหญ่กว่าหน่วย */
   function parts(v, m) {
