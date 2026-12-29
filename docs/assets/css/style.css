@@ -191,7 +191,7 @@ tfoot td{background:#FBBF24;color:#422006}
 .ig-export .ig-units .ig-item{max-height:130px}.ig-export .ig-years .ig-item{max-height:150px}.ig-export .ig-units,.ig-export .ig-years{align-content:flex-start}.ig-export .ig-units .ig-item,.ig-export .ig-years .ig-item{height:calc(25% - 8px);min-height:78px}.ig-export .ig-years .ig-item{height:calc(50% - 5px)}
 .ig-export .ig-years:not(:has(.ig-item:nth-child(4))) .ig-item{flex-basis:100%;height:calc(33.3% - 7px)}
 /* แท็บกองทุนย่อย: มุมมอง แผนผังสัดส่วน และโปรไฟล์โรงพยาบาล */
-.fv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px;padding:8px;border-radius:14px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow)}
+.fv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px;padding:8px;border-radius:14px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow)}
 .fv button{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border:0;border-radius:10px;background:#EFF6FF;color:#1E3A8A;font-weight:700;cursor:pointer}
 .fv button:hover{background:#DBEAFE}.fv button.active{color:#fff;background:linear-gradient(90deg,#1E3A8A,#2563EB 55%,#0F766E)}
 .tmap-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:8px;font-size:.84rem;font-weight:600}.tmap-key i{display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:6px;vertical-align:-1px}
@@ -211,4 +211,10 @@ td .hp{display:block;font-size:.74rem;font-weight:600;color:#334155}
 .pick select{max-width:min(620px,70vw)!important}.btn:disabled{opacity:.45;cursor:default}
 .export-holder .fp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.export-holder .card-sub{margin-bottom:10px}
 @media(max-width:760px){.fv{grid-template-columns:1fr 1fr}.fv button{padding:9px 6px;font-size:.84rem}}
-@media print{.fv,.pick{display:none}.fp{break-inside:avoid}}
+.cmp{overflow:visible}.cmp-note{font-size:.84rem;color:#64748B}
+.cmp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;background:linear-gradient(90deg,#EFF6FF,#ECFDF5);border:1px solid #BFDBFE}
+.cmp-head>b{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#1E3A8A,#0F766E)}
+.cmp-head h3{margin:0;font-size:1.05rem}.cmp-head span{font-size:.84rem;color:#64748B}
+.cmp-ctl{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}.cmp-ctl label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.86rem}.cmp-ctl select{padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit}
+@media(max-width:760px){.cmp-ctl{margin-left:0;width:100%}.fv button:last-child:nth-child(odd){grid-column:1/-1}}
+@media print{.fv,.pick,.cmp-ctl{display:none}.fp{break-inside:avoid}}
