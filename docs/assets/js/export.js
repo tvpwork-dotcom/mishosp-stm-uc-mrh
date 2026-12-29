@@ -24,7 +24,7 @@
     holder.className = 'export-holder'; holder.style.width = WIDTH + 'px';
     drop(n, '.tools,.card-exp,.ig-save');
     if (part.mode === 'chart') drop(n, '.table-wrap');
-    if (part.mode === 'table') drop(n, '.chart-box,.analysis,.rank');
+    if (part.mode === 'table') drop(n, '.chart-box,.analysis,.rank,.tmap,.tmap-key,.fp-grid');
     holder.appendChild(n); document.body.appendChild(holder);
     try {
       var wide = Array.from(n.querySelectorAll('table')).reduce(function (m, t) { return Math.max(m, t.offsetWidth + 40); }, WIDTH);
@@ -33,7 +33,7 @@
       n.querySelectorAll('canvas').forEach(function (c) { var id = c.id; c.removeAttribute('id'); made.push(drawChart(id, c)); });
       var top = n.getBoundingClientRect().top, h = Math.ceil(n.getBoundingClientRect().height);
       var bottom = function (e) { return e.getBoundingClientRect().bottom - top; };
-      var breaks = Array.from(n.querySelectorAll('tbody tr,.chart-box,.analysis,.rank li')).map(bottom).sort(function (a, b) { return a - b; });
+      var breaks = Array.from(n.querySelectorAll('tbody tr,.chart-box,.analysis,.rank li,.tmap,.fp')).map(bottom).sort(function (a, b) { return a - b; });
       var tables = Array.from(n.querySelectorAll('table')).map(function (t) { var r = t.tHead.getBoundingClientRect(); return { y: r.top - top, h: r.height, end: bottom(t) }; });
       var scale = Math.min(2, 16000 / h, Math.sqrt(MAX_AREA / (wide * h)));
       var canvas = await html2canvas(n, { scale: scale, backgroundColor: '#ffffff', logging: false });
