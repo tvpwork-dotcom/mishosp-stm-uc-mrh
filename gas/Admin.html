@@ -55,13 +55,13 @@ td{padding:6px 8px;border-top:1px solid #EEF2F7;vertical-align:top}
       <button type="button" data-paste="month">วาง</button><button type="button" data-sort="month">จัดเรียง</button><button type="button" data-clear="month">ล้าง</button>
       <output id="monthOut" for="month"></output></div>
   </div>
-  <p><button id="download">ดาวน์โหลด Excel ตามที่ระบุ</button> <button class="soft" data-csv="monthly">CSV รายเดือน</button><button class="soft" data-csv="fund">CSV กองทุนย่อย</button></p>
-  <div class="hint">ดาวน์โหลดจากข้อมูลที่นำเข้าไว้ใน Google ชีตแล้ว · กองทุนย่อยเป็นยอดทั้งปี ไม่แยกเดือน</div>
+  <p><button id="download">ดาวน์โหลด Excel จาก สปสช.</button> <button class="soft" id="downloadCsv">CSV กองทุนย่อยรายเดือน</button> <button id="pull">ดึงจาก สปสช. เข้าระบบ (ตรวจก่อนบันทึก)</button></p>
+  <div class="hint">แหล่งข้อมูลล็อกไว้ที่ https://mishos.nhso.go.th/mis_hos/#/reports/statement · ได้กองทุนย่อยครบทุกรายการ แยกรายเดือน · การดึงเข้าระบบใช้ทั้งปีเสมอ ไม่ขึ้นกับช่องเดือน</div>
   <div id="pickMsg" role="status"></div>
 </section>
 <section>
-  <h2>2. นำเข้าข้อมูล</h2>
-  <p class="hint">วิธีเร็วที่สุดคือวางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้ใส่รหัสหน่วยบริการและปีในกล่องด้านบนอย่างละหนึ่งค่า และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องใส่</p>
+  <h2>2. นำเข้าจากไฟล์หรือวางข้อมูล</h2>
+  <p class="hint">ใช้เมื่อดึงอัตโนมัติไม่ได้: วางทั้งหน้าจากเว็บ สปสช. (ระบบอ่านปีและรหัสให้เอง) · ถ้าเป็นไฟล์หรือเฉพาะตารางจากหน้านั้น ให้ใส่รหัสหน่วยบริการและปีในกล่องด้านบนอย่างละหนึ่งค่า และใส่ทั้งตารางรายเดือนและกองทุนย่อย (แสดงครบทุกรายการ) · ไฟล์รวมที่มีคอลัมน์ปีและรหัสอยู่แล้วไม่ต้องใส่</p>
   <p><label>ไฟล์ Excel / CSV <input type="file" id="files" accept=".xlsx,.xls,.csv" multiple></label></p>
   <p><label for="url">หรือลิงก์ (Google ชีต / ไฟล์บน Drive / ไฟล์ .xlsx)</label><input type="url" id="url" placeholder="https://"></p>
   <p><label for="paste1">หรือวางทั้งหน้าจากเว็บ สปสช. (เลือกปีและหน่วยบริการ → กด “ดูทั้งหมด” → Ctrl+A, Ctrl+C → วางที่นี่) หรือวางเฉพาะตารางรายเดือน</label><textarea id="paste1" rows="6"></textarea>

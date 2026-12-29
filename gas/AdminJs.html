@@ -1,7 +1,7 @@
 <script>
 (function () {
   'use strict';
-  var $ = function (id) { return document.getElementById(id); }, batch = '', hospitals = {}, years = [];
+  var $ = function (id) { return document.getElementById(id); }, batch = '', hospitals = {}, years = [], ready = 0;
   var MONTHS = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
   var FULL = ['ตุลาคม', 'พฤศจิกายน', 'ธันวาคม', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน'];
   function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -67,66 +67,117 @@
   });
   function say(text, cls) { $('pickMsg').className = cls || ''; $('pickMsg').textContent = text; }
 
-  /* ---------- ดาวน์โหลดตามที่ระบุ ---------- */
-  function rowsOf(csv) {
-    var wb = XLSX.read(csv, { type: 'string', raw: true }), v = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }), head = v[0];
-    return { head: head, rows: v.slice(1).map(function (r) { return r.map(function (c, i) { return /^(ปี|ลำดับ|จำนวน|ยอด|ร้อยละ)/.test(head[i]) && c !== '' && isFinite(Number(c)) ? Number(c) : c; }); }) };
+  /* ---------- ดึงจากหน้า Statement-UC ของ สปสช. (ข้อมูลสาธารณะชุดเดียวกับที่หน้านั้นแสดง) ทีละโรงพยาบาลทีละปี ---------- */
+  var NHSO = 'https://mishos.nhso.go.th/mis_hos_apixam/api2570.php', cache = {};
+  var r2 = function (n) { return Math.round(n * 100) / 100; }, wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  function pullOne(h, y) {
+    var k = y + '|' + h;
+    /* เก็บไว้ใช้ซ้ำ 10 นาที จะได้ไม่เรียก สปสช. ซ้ำเมื่อดาวน์โหลดแล้วกดนำเข้าต่อ */
+    if (cache[k] && Date.now() - cache[k].at < 6e5) return Promise.resolve(cache[k].rows);
+    var ask = function () {
+      return fetch(NHSO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hcode: h, year: y - 543, part: 'statement' }) }).then(function (r) {
+        if (!r.ok) throw new Error('สปสช. ตอบกลับ ' + r.status);
+        return r.json();
+      }).then(function (j) {
+        var items = j && j.data && j.data.statement && j.data.statement.items;
+        if (!Array.isArray(items)) throw new Error('รูปแบบข้อมูลของ สปสช. เปลี่ยนไป');
+        return items.map(function (x) {
+          var m = (Number(x.MM) + 2) % 12 + 1, calc = Number(x.AMT), paid = Number(x.STM), times = Number(x.VISIT);
+          if (!(Number(x.MM) >= 1 && Number(x.MM) <= 12) || x.AMT === null || x.STM === null || !isFinite(calc) || !isFinite(paid) || !isFinite(times) || !x.SUB_FUND || !x.NAME) throw new Error('รูปแบบข้อมูลของ สปสช. เปลี่ยนไป');
+          return { y: y, h: h, m: m, main: String(x.FUND_AF || ''), code: String(x.SUB_FUND), name: String(x.NAME).trim(), times: times, calc: calc, paid: paid };
+        });
+      });
+    };
+    return ask().catch(function () { return wait(1500).then(ask); }).then(function (rows) { cache[k] = { at: Date.now(), rows: rows }; return wait(250).then(function () { return rows; }); });
   }
-  function gather() {
-    var p = picks();
-    return Promise.all([call('apiExport', 'STATEMENT_MONTHLY'), call('apiExport', 'STATEMENT_FUND')]).then(function (csv) {
-      var m = rowsOf(csv[0]), f = rowsOf(csv[1]), have = {}, missing = [];
-      var hit = function (y, h) { return p.year.indexOf(Number(y)) >= 0 && p.hcode.indexOf(String(h)) >= 0; };
-      m.rows = m.rows.filter(function (r) { return hit(r[0], r[4]) && p.month.indexOf(Number(r[3])) >= 0; });
-      f.rows = f.rows.filter(function (r) { return hit(r[0], r[1]); });
-      m.rows.forEach(function (r) { have[r[0] + '|' + r[4] + '|' + r[3]] = 1; });
-      p.year.forEach(function (y) { p.hcode.forEach(function (h) {
-        var gone = p.month.filter(function (k) { return !have[y + '|' + h + '|' + k]; });
-        if (gone.length) missing.push([y, h, hospitals[h], gone.map(function (k) { return MONTHS[k - 1]; }).join(', ')]);
-      }); });
-      return { p: p, monthly: m, fund: f, missing: missing };
+  function pullAll(p) {
+    var jobs = [], rows = [], failed = [];
+    p.year.forEach(function (y) { p.hcode.forEach(function (h) { jobs.push([h, y]); }); });
+    return jobs.reduce(function (prev, job, i) {
+      return prev.then(function () {
+        say('กำลังดึงจาก สปสช. ' + (i + 1) + '/' + jobs.length + ' : ' + job[0] + ' ' + hospitals[job[0]] + ' ปี ' + job[1]);
+        return pullOne(job[0], job[1]).then(function (r) { rows = rows.concat(r); }, function (e) { failed.push([job[1], job[0], hospitals[job[0]], 'ดึงไม่สำเร็จ: ' + (e.message || e)]); });
+      });
+    }, Promise.resolve()).then(function () {
+      if (failed.length === jobs.length) throw new Error('ดึงจาก สปสช. ไม่ได้ (' + failed[0][3].replace('ดึงไม่สำเร็จ: ', '') + ') ลองใหม่ หรือใช้การวางทั้งหน้าในข้อ 2');
+      return { p: p, rows: rows, failed: failed };
     });
   }
-  function save(blob, d, ext) {
-    var part = function (id, all) { var v = d.p[id + 'Set']; return !v.length ? all : v.length > 3 ? v.length + (id === 'hcode' ? 'units' : 'years') : v.join('-'); };
-    var months = d.p.monthSet.length ? '_' + d.p.monthSet.length + 'months' : '';
-    var a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'statement-uc_' + part('hcode', 'all-units') + '_' + part('year', 'all-years') + months + ext;
+  function group(rows, key) {
+    var g = {}, order = [];
+    rows.forEach(function (r) { var k = key(r); if (!g[k]) { g[k] = Object.assign({}, r, { times: 0, calc: 0, paid: 0 }); order.push(g[k]); } g[k].times += r.times; g[k].calc += r.calc; g[k].paid += r.paid; });
+    return order;
+  }
+  var set = function (r) { return r.y + '|' + r.h; }, fundKey = function (r) { return set(r) + '|' + r.main + '|' + r.code + '|' + r.name; };
+  var bySet = function (a, b) { return a.y - b.y || a.h - b.h; }, big = function (a, b) { return bySet(a, b) || b.calc - a.calc; };
+  function amounts(r) { var c = r2(r.calc), p = r2(r.paid); return [c, p, r2(c - p), c ? r2(p / c * 100) : 'N/A']; }
+  var MONEY = ['ยอดคำนวณ', 'ออก Statement แล้ว', 'ไม่ออก Statement', 'ร้อยละออก Statement'];
+  function books(d) {
+    var rows = d.rows.filter(function (r) { return d.p.month.indexOf(r.m) >= 0; }), have = {}, missing = [];
+    var cal = function (r) { return [r.y, r.m <= 3 ? r.y - 1 : r.y, MONTHS[r.m - 1], r.h, hospitals[r.h]]; }, head = ['ปีงบประมาณ', 'ปีปฏิทิน พ.ศ.', 'เดือน', 'รหัสหน่วยบริการ', 'ชื่อหน่วยบริการ'];
+    var fund = function (r) { return [r.main, r.code, r.name, r.times]; }, fh = ['รหัสกองทุนหลัก', 'รหัสกองทุนย่อย', 'ชื่อกองทุนย่อย', 'จำนวนครั้ง'];
+    rows.forEach(function (r) { have[set(r) + '|' + r.m] = 1; });
+    d.p.year.forEach(function (y) { d.p.hcode.forEach(function (h) {
+      if (d.failed.some(function (f) { return f[0] === y && f[1] === h; })) return;
+      var gone = d.p.month.filter(function (k) { return !have[y + '|' + h + '|' + k]; });
+      if (gone.length) missing.push([y, h, hospitals[h], 'ไม่มีข้อมูล: ' + gone.map(function (k) { return MONTHS[k - 1]; }).join(', ')]);
+    }); });
+    return {
+      fundMonth: { head: head.concat(fh, MONEY), rows: group(rows, function (r) { return fundKey(r) + '|' + r.m; }).sort(function (a, b) { return bySet(a, b) || a.m - b.m || b.calc - a.calc; }).map(function (r) { return cal(r).concat(fund(r), amounts(r)); }) },
+      fund: { head: ['ปีงบประมาณ', 'รหัสหน่วยบริการ', 'ชื่อหน่วยบริการ'].concat(fh, MONEY), rows: group(rows, fundKey).sort(big).map(function (r) { return [r.y, r.h, hospitals[r.h]].concat(fund(r), amounts(r)); }) },
+      month: { head: head.concat(['จำนวนครั้ง'], MONEY), rows: group(rows, function (r) { return set(r) + '|' + r.m; }).sort(function (a, b) { return bySet(a, b) || a.m - b.m; }).map(function (r) { return cal(r).concat([r.times], amounts(r)); }) },
+      note: { head: ['ปีงบประมาณ', 'รหัสหน่วยบริการ', 'ชื่อหน่วยบริการ', 'หมายเหตุ'], rows: d.failed.concat(missing) }
+    };
+  }
+  function save(blob, p, ext) {
+    var part = function (id, all) { var v = p[id + 'Set']; return !v.length ? all : v.length > 3 ? v.length + (id === 'hcode' ? 'units' : 'years') : v.join('-'); };
+    var a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'nhso-statement-uc_' + part('hcode', 'all-units') + '_' + part('year', 'all-years') + (p.monthSet.length ? '_' + p.monthSet.length + 'months' : '') + ext;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   }
-  function run(make) {
-    busy(true); say('กำลังเตรียมไฟล์…');
-    Promise.resolve().then(gather).then(function (d) {
-      if (!d.monthly.rows.length && !d.fund.rows.length) throw new Error('ไม่มีข้อมูลตามที่ระบุ');
-      var n = make(d); busy(false);
-      say('ดาวน์โหลดแล้ว ' + n + (d.missing.length ? '\nยังไม่มีข้อมูลบางเดือน: ' + d.missing.slice(0, 8).map(function (r) { return r[1] + ' ' + r[2] + ' ปี ' + r[0] + ' (' + r[3] + ')'; }).join(' · ') + (d.missing.length > 8 ? ' และอีก ' + (d.missing.length - 8) + ' ชุด' : '') : ''), d.missing.length ? 'warn' : 'ok');
-    }).catch(function (e) { busy(false); say('ไม่สำเร็จ: ' + (e.message || e), 'bad'); });
+  function notes(rows) { return rows.length ? '\n' + rows.slice(0, 8).map(function (r) { return r[1] + ' ' + r[2] + ' ปี ' + r[0] + ' ' + r[3]; }).join('\n') + (rows.length > 8 ? '\nและอีก ' + (rows.length - 8) + ' ชุด' : '') : ''; }
+  function run(work) {
+    busy(true); say('กำลังเริ่ม…');
+    return Promise.resolve().then(picks).then(pullAll).then(work).then(function () { busy(false); $('commit').disabled = !ready; }).catch(function (e) { busy(false); say('ไม่สำเร็จ: ' + (e.message || e), 'bad'); });
   }
-  var count = function (d) { return 'รายเดือน ' + d.monthly.rows.length + ' แถว'; }, countF = function (d) { return 'กองทุนย่อย ' + d.fund.rows.length + ' แถว'; };
+  function download(make) {
+    run(function (d) {
+      var b = books(d);
+      if (!b.fund.rows.length) throw new Error('ไม่มีข้อมูลตามที่ระบุ' + notes(b.note.rows));
+      make(b, d.p);
+      say('ดาวน์โหลดแล้ว กองทุนย่อย ' + b.fund.rows.length + ' รายการ · รายเดือน ' + b.month.rows.length + ' แถว' + notes(b.note.rows), b.note.rows.length ? 'warn' : 'ok');
+    });
+  }
   function sheetOf(t) {
     var ws = XLSX.utils.aoa_to_sheet([t.head].concat(t.rows));
-    ws['!cols'] = t.head.map(function (h) { return { wch: /ชื่อ/.test(h) ? 34 : 18 }; });
-    t.rows.forEach(function (r, i) { r.forEach(function (v, c) { if (typeof v === 'number' && /^(ยอด|ร้อยละ)/.test(t.head[c])) ws[XLSX.utils.encode_cell({ r: i + 1, c: c })].z = '#,##0.00'; }); });
+    ws['!cols'] = t.head.map(function (h) { return { wch: /ชื่อกองทุน|หมายเหตุ/.test(h) ? 48 : 18 }; });
+    ws['!autofilter'] = { ref: ws['!ref'] };
+    t.rows.forEach(function (r, i) { r.forEach(function (v, c) { if (typeof v === 'number' && MONEY.indexOf(t.head[c]) >= 0) ws[XLSX.utils.encode_cell({ r: i + 1, c: c })].z = '#,##0.00'; }); });
     return ws;
   }
   $('download').onclick = function () {
-    run(function (d) {
+    download(function (b, p) {
       var wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, sheetOf(d.monthly), 'รายเดือน');
-      XLSX.utils.book_append_sheet(wb, sheetOf(d.fund), 'กองทุนย่อย (ทั้งปี)');
-      if (d.missing.length) XLSX.utils.book_append_sheet(wb, sheetOf({ head: ['ปีงบประมาณ', 'รหัสหน่วยบริการ', 'ชื่อหน่วยบริการ', 'เดือนที่ยังไม่มีข้อมูล'], rows: d.missing }), 'ยังไม่มีข้อมูล');
-      save(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), d, '.xlsx');
-      return count(d) + ' · ' + countF(d);
+      [['fund', 'กองทุนย่อย'], ['fundMonth', 'กองทุนย่อยรายเดือน'], ['month', 'สรุปรายเดือน']].concat(b.note.rows.length ? [['note', 'หมายเหตุ']] : []).forEach(function (s) { XLSX.utils.book_append_sheet(wb, sheetOf(b[s[0]]), s[1]); });
+      save(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), p, '.xlsx');
     });
   };
-  document.querySelectorAll('[data-csv]').forEach(function (b) {
-    b.onclick = function () {
-      run(function (d) {
-        var k = b.dataset.csv, t = d[k];
-        save(new Blob(['\ufeff' + XLSX.utils.sheet_to_csv(XLSX.utils.aoa_to_sheet([t.head].concat(t.rows)))], { type: 'text/csv;charset=utf-8' }), d, k === 'fund' ? '_fund.csv' : '_monthly.csv');
-        return k === 'fund' ? countF(d) : count(d);
+  $('downloadCsv').onclick = function () {
+    download(function (b, p) { save(new Blob(['\ufeff' + XLSX.utils.sheet_to_csv(XLSX.utils.aoa_to_sheet([b.fundMonth.head].concat(b.fundMonth.rows)))], { type: 'text/csv;charset=utf-8' }), p, '_fund-monthly.csv'); });
+  };
+  /* นำเข้าใช้ทั้งปีเสมอ เพราะการบันทึกแทนที่ทั้งชุดของปีและโรงพยาบาลนั้น */
+  $('pull').onclick = function () {
+    run(function (d) {
+      if (!d.rows.length) throw new Error('ไม่มีข้อมูลตามที่ระบุ');
+      var three = function (r) { return amounts(r).slice(0, 3); }, h = ['ยอดคำนวณ', 'ออก Statement แล้ว', 'ยังไม่ออก Statement'], seq = {};
+      var months = group(d.rows, function (r) { return set(r) + '|' + r.m; }).map(function (r) { return [r.y, r.h, MONTHS[r.m - 1]].concat(three(r)); });
+      var funds = group(d.rows, fundKey).sort(big).map(function (r) { seq[set(r)] = (seq[set(r)] || 0) + 1; return [r.y, r.h, seq[set(r)], r.name, r.code, r.times].concat(three(r)); });
+      say('กำลังตรวจสอบ…');
+      return preview([{ name: 'สปสช. รายเดือน', values: [['ปีงบประมาณ', 'รหัสหน่วยบริการ', 'เดือน'].concat(h)].concat(months) },
+        { name: 'สปสช. กองทุนย่อย', values: [['ปีงบประมาณ', 'รหัสหน่วยบริการ', 'ลำดับ', 'กองทุนย่อย', 'รหัสกองทุนย่อย', 'จำนวนครั้ง'].concat(h)].concat(funds) }], d.p).then(function () {
+        say('ดึงแล้ว ตรวจตัวอย่างด้านล่าง แล้วกดยืนยันบันทึก' + notes(d.failed), d.failed.length ? 'warn' : 'ok'); $('previewBox').scrollIntoView({ behavior: 'smooth' });
       });
-    };
-  });
+    });
+  };
 
   function load() {
     return call('apiAdminState').then(function (s) {
@@ -162,15 +213,10 @@
       });
     });
   }
-  $('check').onclick = function () {
-    busy(true); batch = ''; $('previewBox').hidden = true; step(20, 'กำลังอ่านข้อมูล…');
-    var p;
-    Promise.resolve().then(function () { p = picks(); return collect(); }).then(function (tables) {
-      if (!tables.length) throw new Error('ยังไม่ได้เลือกไฟล์ ลิงก์ หรือวางตาราง');
-      step(60, 'กำลังตรวจสอบ…');
-      return call('apiPreview', tables, { year: p.yearSet.length === 1 ? p.yearSet[0] : '', hcode: p.hcodeSet.length === 1 ? p.hcodeSet[0] : '' });
-    }).then(function (r) {
-      busy(false); batch = r.batch; 
+  function preview(tables, p) {
+    batch = ''; $('previewBox').hidden = true;
+    return call('apiPreview', tables, { year: p.yearSet.length === 1 ? p.yearSet[0] : '', hcode: p.hcodeSet.length === 1 ? p.hcodeSet[0] : '' }).then(function (r) {
+      batch = r.batch; 
       var other = r.sets.filter(function (s) { return p.year.indexOf(Number(s.year)) < 0 || p.hcode.indexOf(String(s.hcode)) < 0; });
       step(100, r.notes.concat(other.length ? ['มีชุดที่ไม่อยู่ในรหัสหรือปีที่ระบุไว้: ' + other.map(function (s) { return s.hcode + ' ปี ' + s.year; }).join(', ')] : []).join('\n'));
       var good = r.sets.filter(function (s) { return !s.errors.length; }).length;
@@ -179,8 +225,17 @@
         s.errors.forEach(function (x) { res.appendChild(el('div', x, 'bad')); }); s.warnings.forEach(function (x) { res.appendChild(el('div', x, 'warn')); });
         return [s.year, s.hcode + ' ' + s.name, s.months, s.funds, s.total.toLocaleString('th-TH'), s.fundTotal.toLocaleString('th-TH'), s.exists ? 'แทนที่ของเดิม' : 'เพิ่มใหม่', res];
       })));
-      $('previewBox').hidden = false; $('commit').disabled = !good;
-    }).catch(fail);
+      $('previewBox').hidden = false; ready = good;
+    });
+  }
+  $('check').onclick = function () {
+    var p;
+    busy(true); step(20, 'กำลังอ่านข้อมูล…');
+    Promise.resolve().then(function () { p = picks(); return collect(); }).then(function (tables) {
+      if (!tables.length) throw new Error('ยังไม่ได้เลือกไฟล์ ลิงก์ หรือวางตาราง');
+      step(60, 'กำลังตรวจสอบ…');
+      return preview(tables, p);
+    }).then(function () { busy(false); $('commit').disabled = !ready; }).catch(fail);
   };
   $('commit').onclick = function () {
     if (!confirm('บันทึกชุดที่ผ่านการตรวจลง Google Sheets ใช่ไหม')) return;
