@@ -4,12 +4,18 @@
   var C = window.Calc, cfg = window.DASHBOARD_CONFIG || {};
   var TABS = ['overview', 'trend', 'compare', 'fund', 'multi', 'quality'], FUND_TABS = ['fund', 'multi'];
   var COLORS = ['#2563EB', '#F97316', '#10B981', '#E11D74', '#8B5CF6', '#06B6D4', '#EAB308', '#DC2626', '#4F46E5', '#65A30D', '#C026D3', '#0D9488'];
-  var METRICS = { calc: 'ยอดคำนวณ', paid: 'ออก Statement แล้ว', pending: 'ยังไม่ออก Statement', rate: 'ร้อยละออก Statement', times: 'จำนวนครั้ง' };
-  var SHORT = { paid: 'ออกแล้ว', pending: 'ยังไม่ออก', calc: 'ยอดคำนวณ', rate: 'ร้อยละออก', times: 'จำนวนครั้ง' };
+  var METRICS = { calc: 'ยอดคำนวณ', paid: 'ออก Statement แล้ว', pending: 'ไม่ออก Statement', rate: 'ร้อยละออก Statement', times: 'จำนวนครั้ง' };
+  var SHORT = { paid: 'ออกแล้ว', pending: 'ไม่ออก', calc: 'ยอดคำนวณ', rate: 'ร้อยละออก', times: 'จำนวนครั้ง' };
+  /* สองแท็บหลัก: claim = วิเคราะห์จากยอดคำนวณทั้งหมด · statement = แยกส่วนที่ออกและไม่ออก Statement */
+  var GROUPS = {
+    claim: { title: 'สรุปชดเชยจากยอดคำนวณ', em: 'รายได้จากการ Claim', metrics: ['calc'] },
+    statement: { title: 'สรุปการชดเชยค่าบริการ', em: 'Statement', metrics: ['paid', 'pending', 'rate', 'calc', 'times'] }
+  };
+  var OTHER_PAY = 'จ่ายผ่านช่องทางอื่น';
   var DIMS = { fund: 'กองทุนย่อย', cat: 'หมวดกองทุน', unit: 'โรงพยาบาล', year: 'ปีงบประมาณ' };
   var STYLES = { group: 'แท่งเทียบกัน', stack: 'แท่งซ้อน', share: 'แท่งซ้อน 100%', line: 'เส้น', radar: 'เรดาร์' };
   var DEFAULT_YEARS = 5, OTHER = 'อื่นๆ';
-  var D = null, tab = 'overview', gate = null, charts = [], makers = {}, sheets = [];
+  var D = null, tab = 'overview', group = 'claim', picked = {}, gate = null, charts = [], makers = {}, sheets = [];
   var F = {}, O = { log: false, q: '', x: 'fund', s: 'year', style: 'group', top: 10, y1: 0, y2: 0 };
   var $ = function (id) { return document.getElementById(id); };
   var view = $('view');
@@ -46,8 +52,10 @@
   function headOf(title, em) { return { net: 'เครือข่ายบริการสุขภาพจังหวัดแม่ฮ่องสอน', title: title, em: em, lead: scopeText(), date: 'ข้อมูล ณ ' + $('asOf').textContent }; }
   function hero(title, em, boxes) { return Info.hero(Object.assign(headOf(title, em), { boxes: boxes })); }
   function isFund() { return FUND_TABS.indexOf(tab) >= 0; }
-  /* จำนวนครั้งมีเฉพาะข้อมูลกองทุนย่อย แท็บรายเดือนจึงกลับไปใช้ยอดคำนวณ */
-  function metric() { return F.metric === 'times' && !isFund() ? 'calc' : F.metric; }
+  /* จำนวนครั้งมีเฉพาะข้อมูลกองทุนย่อย แท็บรายเดือนจึงกลับไปใช้ตัวแรกของแท็บหลัก */
+  function claim() { return group === 'claim'; }
+  function metrics() { return GROUPS[group].metrics.filter(function (k) { return k !== 'times' || isFund(); }); }
+  function metric() { var list = metrics(); return list.indexOf(picked[group]) >= 0 ? picked[group] : list[0]; }
   function isLog() { return O.log && metric() !== 'rate'; }
   function val(t) { return C.value(t, metric()); }
   function fmtFull(v) { var m = metric(); return m === 'rate' ? pct(v) : m === 'times' ? num(v) : baht(v); }
@@ -60,7 +68,7 @@
   function inUnits() { return units2().filter(function (u) { return !F.units.length || F.units.indexOf(u[0]) >= 0; }); }
   function inYears() { return C.years(D).filter(function (y) { return !F.years.length || F.years.indexOf(y) >= 0; }); }
   function lastYears(n) { return C.years(D).slice(-n); }
-  function defaults() { return { years: lastYears(DEFAULT_YEARS), units: [], from: 1, to: 12, metric: 'calc', cats: [], funds: [] }; }
+  function defaults() { return { years: lastYears(DEFAULT_YEARS), units: [], from: 1, to: 12, cats: [], funds: [] }; }
   function yearText() {
     var y = inYears();
     return 'ปีงบ ' + (y.length > 1 && y[y.length - 1] - y[0] === y.length - 1 ? y[0] + '–' + y[y.length - 1] : y.join(', '));
@@ -104,9 +112,14 @@
       '<div class="table-wrap"><table><thead><tr>' + cols.map(function (c) { return '<th class="' + (c.num ? 'num' : '') + '">' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) { return tr(r, true); }).join('') + '</tbody>' + (foot ? '<tfoot>' + tr(foot, false) + '</tfoot>' : '') + '</table></div>';
   }
-  /* คอลัมน์ยอดมาตรฐาน: ยอดคำนวณมาก่อน */
-  var MONEY = [{ h: 'ยอดคำนวณ', num: 1, f: baht }, { h: 'ออกแล้ว', num: 1, f: baht }, { h: 'ยังไม่ออก', num: 1, f: baht }, { h: 'ร้อยละออก', num: 1, f: pct }];
-  function money(t) { return [t.calc, t.paid, t.pending, C.rate(t)]; }
+  /* คอลัมน์ยอดมาตรฐาน: claim = ยอดคำนวณและสัดส่วนของยอดรวม · statement = แยกออก/ไม่ออก */
+  function moneyCols() {
+    var c = function (h, f) { return { h: h, num: 1, f: f }; };
+    return claim() ? [c('ยอดคำนวณ', baht), c('สัดส่วน', pct)] : [c('ออกแล้ว', baht), c('ไม่ออก', baht), c('ยอดคำนวณ', baht), c('ร้อยละออก', pct)];
+  }
+  function money(t, all) { return claim() ? [t.calc, all && all.calc ? t.calc / all.calc * 100 : null] : [t.paid, t.pending, t.calc, C.rate(t)]; }
+  function perTime(t) { return t && t.times ? t.calc / t.times : null; }
+  function perTimeBox(t, note) { var v = perTime(t); return { label: 'ยอดคำนวณเฉลี่ยต่อครั้ง', value: num(v), unit: v == null ? '' : 'บาท/ครั้ง', note: note, icon: 'fa-receipt', color: 4 }; }
 
   /** วาดกราฟ และเก็บวิธีสร้างไว้วาดซ้ำแบบความละเอียดสูงตอนส่งออก */
   function chart(id, type, labels, datasets, o) {
@@ -150,7 +163,7 @@
     var byUnit = C.group(rows, function (r) { return r[1]; }, C.addM), names = new Map(units2());
     var ranked = C.rank(byUnit, m), last = ys[ys.length - 1], cmp = C.yoy(D, F, last, m), topYear = C.rank(byYear, m)[0];
     var part = function (x, whole) { return m === 'rate' || !val(whole) ? null : val(x) / val(whole) * 100; };
-    var note = function (x) { return m === 'rate' ? 'ออกแล้ว ' + short(x.paid) + ' จาก ' + short(x.calc) + ' บาท' : 'ร้อยละออก ' + pct(C.rate(x)); };
+    var note = function (x) { return claim() ? 'สัดส่วน ' + pct(part(x, t)) : m === 'rate' ? 'ออกแล้ว ' + short(x.paid) + ' จาก ' + short(x.calc) + ' บาท' : 'ร้อยละออก ' + pct(C.rate(x)); };
     var items = function (map, keys, f) {
       var max = m === 'rate' ? 100 : Math.max.apply(null, keys.map(function (k) { return val(map.get(k)) || 0; }).concat([0]));
       var best = C.rank(map, m)[0];
@@ -159,49 +172,59 @@
     var cat = full ? C.group(C.filterF(D, { years: F.years, units: F.units }), function (r) { return C.catOf(D, r[4]); }, C.addF) : null, cats = cat ? C.rank(cat, m) : [];
     var byRate = C.rank(byUnit, 'rate'), low = byRate[byRate.length - 1], n = cmp.months;
     var pair = parts(cmp.pct == null ? null : Math.abs(cmp.pct), 'rate');
-    view.innerHTML = Info.poster(Object.assign(headOf('สรุปการชดเชยค่าบริการ', 'Statement-UC'), {
-      boxes: [
-        fact('ยอดคำนวณ', t.calc, 'calc', baht(t.calc) + ' บาท', 'fa-calculator', 0),
-        fact('ออก Statement แล้ว', t.paid, 'paid', baht(t.paid) + ' บาท', 'fa-circle-check', 4, [C.rate(t), pct(C.rate(t))]),
-        fact('ยังไม่ออก Statement', t.pending, 'pending', baht(t.pending) + ' บาท', 'fa-hourglass-half', 1),
-        fact('จำนวนครั้งบริการ', ft ? ft.times : null, 'times', full ? 'จากข้อมูลกองทุนย่อย' : 'ข้อมูลครั้งไม่แยกรายเดือน', 'fa-hospital-user', 2),
-        { label: 'ปีงบ ' + last + ' เทียบ ' + (last - 1), value: cmp.pct == null ? 'N/A' : (cmp.pct > 0 ? '▲ ' : cmp.pct < 0 ? '▼ ' : '') + pair[0], unit: cmp.pct == null ? '' : m === 'rate' ? 'จุดร้อยละ' : '%', icon: 'fa-scale-balanced', color: 3,
-          note: cmp.pct == null ? 'ไม่มีข้อมูลปีก่อนให้เทียบ' : SHORT[m] + ' ' + n + ' เดือนเดียวกัน: ' + fmtShort(val(cmp.cur)) + ' จาก ' + fmtShort(val(cmp.prev)) }
+    var monthCount = C.uniq(rows.map(function (r) { return r[0] + '|' + r[3]; })).length;
+    var timesBox = fact('จำนวนครั้งบริการ', ft ? ft.times : null, 'times', full ? 'จากข้อมูลกองทุนย่อย' : 'ข้อมูลครั้งไม่แยกรายเดือน', 'fa-hospital-user', 2);
+    var yoyBox = { label: 'ปีงบ ' + last + ' เทียบ ' + (last - 1), value: cmp.pct == null ? 'N/A' : (cmp.pct > 0 ? '▲ ' : cmp.pct < 0 ? '▼ ' : '') + pair[0], unit: cmp.pct == null ? '' : m === 'rate' ? 'จุดร้อยละ' : '%', icon: 'fa-scale-balanced', color: 3,
+          note: cmp.pct == null ? 'ไม่มีข้อมูลปีก่อนให้เทียบ' : SHORT[m] + ' ' + n + ' เดือนเดียวกัน: ' + fmtShort(val(cmp.cur)) + ' จาก ' + fmtShort(val(cmp.prev)) };
+    var lead = cats.length ? cats[0] : null, leadPct = lead ? part(cat.get(lead), ft) : null;
+    view.innerHTML = Info.poster(Object.assign(headOf(GROUPS[group].title, GROUPS[group].em), {
+      boxes: claim() ? [
+        fact('ยอดคำนวณ', t.calc, 'calc', baht(t.calc) + ' บาท', 'fa-sack-dollar', 0),
+        fact('เฉลี่ยต่อเดือน', t.calc / monthCount, 'calc', monthCount + ' เดือนที่มีข้อมูล', 'fa-calendar-days', 5),
+        perTimeBox(ft, ft ? 'ยอดคำนวณ ÷ จำนวนครั้ง' : 'ข้อมูลครั้งไม่แยกรายเดือน'),
+        timesBox, yoyBox
+      ] : [
+        fact('ออก Statement แล้ว', t.paid, 'paid', baht(t.paid) + ' บาท', 'fa-circle-check', 0, [C.rate(t), pct(C.rate(t))]),
+        fact('ไม่ออก Statement', t.pending, 'pending', baht(t.pending) + ' บาท · ' + OTHER_PAY, 'fa-right-left', 1),
+        fact('ยอดคำนวณ', t.calc, 'calc', baht(t.calc) + ' บาท', 'fa-calculator', 4),
+        timesBox, yoyBox
       ],
-      coins: C.rate(t) == null ? null : { pct: C.rate(t), text: num(C.rate(t), 1) },
+      coins: claim() ? (leadPct == null ? null : { pct: leadPct, before: 'จากยอดคำนวณทุก 100 บาท', text: 'มาจาก' + lead + ' ' + num(leadPct, 1) + ' บาท' })
+        : C.rate(t) == null ? null : { pct: C.rate(t), before: 'จากยอดคำนวณทุก 100 บาท', text: 'ออก Statement แล้ว ' + num(C.rate(t), 1) + ' บาท' },
       years: { title: 'รายปีงบประมาณ: ' + METRICS[m], items: items(byYear, ys, function (y, x) { var have = C.monthsOf(D, y); return { label: 'ปีงบ ' + y, icon: 'fa-calendar-check', color: yearIndex(y), note: note(x) + (have < 12 ? ' · มีข้อมูล ' + have + ' เดือน' : '') }; }) },
       units: { title: 'รายโรงพยาบาล: ' + METRICS[m], items: items(byUnit, ranked, function (u) { return { label: names.get(u), icon: 'fa-hospital', color: unitIndex(u) }; }) },
       cats: !cats.length ? null : { title: 'หมวดกองทุน: ' + METRICS[m], items: cats.map(function (c) {
         var x = cat.get(c), v = parts(val(x), m), s = m === 'rate' ? val(x) : part(x, ft);
-        return { label: c, icon: CAT_ICON[c] || 'fa-layer-group', color: catIndex(c), value: v[0], unit: v[1], ring: s, ringText: pct(s), note: m === 'rate' ? note(x) : 'สัดส่วนของทั้งหมด · ' + note(x) };
+        return { label: c, icon: CAT_ICON[c] || 'fa-layer-group', color: catIndex(c), value: v[0], unit: v[1], ring: s, ringText: pct(s), note: claim() ? num(x.times) + ' ครั้ง · เฉลี่ย ' + num(perTime(x)) + ' บาท/ครั้ง' : m === 'rate' ? note(x) : 'สัดส่วนของทั้งหมด · ' + note(x) };
       }) },
       points: [
-        'ยอดคำนวณ ' + money1(t.calc) + ' ออก Statement แล้ว ' + money1(t.paid) + ' (' + pct(C.rate(t)) + ')',
+        claim() ? 'ยอดคำนวณรวม ' + money1(t.calc) + ' เฉลี่ยเดือนละ ' + money1(t.calc / monthCount) : 'ออก Statement แล้ว ' + money1(t.paid) + ' (' + pct(C.rate(t)) + ') ไม่ออก Statement ' + money1(t.pending) + ' ' + OTHER_PAY,
         ys.length > 1 && topYear && 'ปีงบ ' + topYear + ' ' + SHORT[m] + 'สูงสุด ' + say(val(byYear.get(topYear))),
         ranked.length > 1 && names.get(ranked[0]) + ' ' + SHORT[m] + 'สูงสุด ' + say(val(byUnit.get(ranked[0]))) + (part(byUnit.get(ranked[0]), t) == null ? '' : ' คิดเป็น ' + pct(part(byUnit.get(ranked[0]), t))),
-        byRate.length > 1 && 'ร้อยละออกสูงสุด ' + names.get(byRate[0]) + ' ' + pct(C.rate(byUnit.get(byRate[0]))) + ' ต่ำสุด ' + names.get(low) + ' ' + pct(C.rate(byUnit.get(low)))
+        claim() ? lead && 'หมวด' + lead + 'สูงสุด ' + money1(cat.get(lead).calc) + ' คิดเป็น ' + pct(leadPct) : byRate.length > 1 && 'ร้อยละออกสูงสุด ' + names.get(byRate[0]) + ' ' + pct(C.rate(byUnit.get(byRate[0]))) + ' ต่ำสุด ' + names.get(low) + ' ' + pct(C.rate(byUnit.get(low)))
       ].filter(Boolean),
       foot: $('foot').textContent
     })) + '<div class="main-grid">' +
       card('col-6 c-blue', 'รายปีงบประมาณ: ' + METRICS[m], scopeText(), canvas('c1') + analysis([
-        'รวม ' + say(val(t)) + (m === 'calc' ? ' ออก Statement แล้ว ' + pct(C.rate(t)) : m === 'paid' ? ' คิดเป็น ' + pct(C.rate(t)) + ' ของยอดคำนวณ' : m === 'pending' && t.calc ? ' คิดเป็น ' + pct(t.pending / t.calc * 100) + ' ของยอดคำนวณ' : ''),
+        'รวม ' + say(val(t)) + (claim() ? '' : m === 'calc' ? ' ออก Statement แล้ว ' + pct(C.rate(t)) : m === 'paid' ? ' คิดเป็น ' + pct(C.rate(t)) + ' ของยอดคำนวณ' : m === 'pending' && t.calc ? ' คิดเป็น ' + pct(t.pending / t.calc * 100) + ' ของยอดคำนวณ' : ''),
         ys.length > 1 && 'สูงสุดปีงบ ' + topYear + ' (' + say(val(byYear.get(topYear))) + ')',
         cmp.pct != null && 'ปีงบ ' + last + ' เทียบ ' + (last - 1) + ' ช่วงเดือนเดียวกัน (' + cmp.months + ' เดือน): ' + fmtDelta(cmp.pct)
-      ]) + table('รายปี', [{ h: 'ปีงบประมาณ' }].concat(MONEY), ys.map(function (y) { return [y].concat(money(byYear.get(y))); }), ['รวม'].concat(money(t)))) +
+      ]) + table('รายปี', [{ h: 'ปีงบประมาณ' }].concat(moneyCols()), ys.map(function (y) { return [y].concat(money(byYear.get(y), t)); }), ['รวม'].concat(money(t, t)))) +
       card('col-6 c-green', 'รายโรงพยาบาล: ' + METRICS[m], scopeText(), canvas('c2') + analysis([
         ranked.length > 1 && esc(names.get(ranked[0])) + ' สูงสุด ' + say(val(byUnit.get(ranked[0]))) + (m === 'rate' ? '' : ' คิดเป็น ' + pct(val(t) ? val(byUnit.get(ranked[0])) / val(t) * 100 : null) + ' ของยอดรวม'),
         ranked.length > 1 && esc(names.get(ranked[ranked.length - 1])) + ' ต่ำสุด ' + say(val(byUnit.get(ranked[ranked.length - 1])))
-      ]) + table('หน่วยบริการ', [{ h: 'หน่วยบริการ' }].concat(MONEY), ranked.map(function (u) { return [names.get(u)].concat(money(byUnit.get(u))); }))) +
+      ]) + table('หน่วยบริการ', [{ h: 'หน่วยบริการ' }].concat(moneyCols()), ranked.map(function (u) { return [names.get(u)].concat(money(byUnit.get(u), t)); }))) +
       '</div>';
-    /* เลือกยอดคำนวณ = เห็นทั้งส่วนที่ออกและยังไม่ออกซ้อนกัน */
+    /* แท็บ Statement เลือกยอดคำนวณ = เห็นทั้งส่วนที่ออกและไม่ออกซ้อนกัน */
+    var stacked = m === 'calc' && !claim();
     var sets = function (map, keys, colors) {
-      return m === 'calc' ? [bar('ออกแล้ว', keys.map(function (k) { return map.get(k).paid; }), '#2563EB'), bar('ยังไม่ออก', keys.map(function (k) { return map.get(k).pending; }), '#F97316')]
+      return stacked ? [bar('ออกแล้ว', keys.map(function (k) { return map.get(k).paid; }), '#2563EB'), bar('ไม่ออก', keys.map(function (k) { return map.get(k).pending; }), '#F97316')]
         : [bar(SHORT[m], keys.map(function (k) { return val(map.get(k)); }), colors)];
     };
-    var totals = m === 'calc' ? function (v, c) { return short(c.chart.data.datasets[0].data[c.dataIndex] + v); } : null;
+    var totals = stacked ? function (v, c) { return short(c.chart.data.datasets[0].data[c.dataIndex] + v); } : null;
     var onlyTop = function (cfg) { if (totals) cfg.options.plugins.datalabels.display = function (c) { return c.datasetIndex === 1; }; };
-    chart('c1', 'bar', ys.map(String), sets(byYear, ys, ys.map(yearColor)), { stacked: m === 'calc', labelText: totals, tweak: onlyTop });
-    chart('c2', 'bar', ranked.map(function (u) { return names.get(u); }), sets(byUnit, ranked, ranked.map(unitColor)), { stacked: m === 'calc', horizontal: true, labelText: totals, tweak: onlyTop });
+    chart('c1', 'bar', ys.map(String), sets(byYear, ys, ys.map(yearColor)), { stacked: stacked, labelText: totals, tweak: onlyTop });
+    chart('c2', 'bar', ranked.map(function (u) { return names.get(u); }), sets(byUnit, ranked, ranked.map(unitColor)), { stacked: stacked, horizontal: true, labelText: totals, tweak: onlyTop });
   }
 
   /* ---------- แนวโน้ม ---------- */
@@ -229,7 +252,7 @@
         analysis(ys.filter(function (y) { return C.years(D).indexOf(y - 1) >= 0; }).map(function (y) {
           var c = C.yoy(D, F, y, m);
           return c.pct == null ? null : 'ปีงบ ' + y + ' เทียบ ' + (y - 1) + ' (' + c.months + ' เดือนเดียวกัน): ' + fmtDelta(c.pct);
-        })) + table('แนวโน้มรายเดือน', [{ h: 'ปีงบประมาณ' }, { h: 'เดือน' }].concat(MONEY), timeline.map(function (x) { return [x[0], x[2]].concat(money(x[3])); }))) +
+        })) + table('แนวโน้มรายเดือน', [{ h: 'ปีงบประมาณ' }, { h: 'เดือน' }].concat(moneyCols()), timeline.map(function (x) { return [x[0], x[2]].concat(money(x[3], total)); }))) +
       card('col-12 c-green', 'แนวโน้มรายปีแยกโรงพยาบาล: ' + METRICS[m], scopeText(), canvas('c3', true) +
         table('รายปีแยกโรงพยาบาล', [{ h: 'หน่วยบริการ' }].concat(ys.map(function (y) { return { h: 'ปี ' + y, num: 1, f: fmtFull, heat: 1 }; })),
           units.map(function (u) { return [u[1]].concat(ys.map(function (y) { return val(p.cell(u[0], y)); })); }))) +
@@ -248,24 +271,35 @@
     var m = metric(), ys = C.uniq(rows.map(function (r) { return r[0]; })).sort(), names = new Map(units2());
     var p = C.pivot(rows, function (r) { return r[1]; }, function (r) { return r[0]; }, C.addM);
     var byRate = C.rank(p.a, 'rate'), ranked = C.rank(p.a, m);
+    var all = C.sum(rows, C.addM), pair = fullYears(ys).slice(-2), byYear = C.group(rows, function (r) { return r[0]; }, C.addM);
+    var grow = pair.length < 2 ? [] : ranked.map(function (u) { return [u, C.delta(val(p.cell(u, pair[1])), val(p.cell(u, pair[0])), m)]; }).filter(function (g) { return g[1] != null; }).sort(function (a, b) { return b[1] - a[1]; });
+    /* claim จัดอันดับด้วยส่วนแบ่งยอดคำนวณ · statement ใช้ร้อยละออก */
+    var share = function (t, whole) { return t && whole && whole.calc ? t.calc / whole.calc * 100 : null; };
+    var score = function (t) { return claim() ? share(t, all) : C.rate(t); };
     var box = function (label, list, i, k, icon, color) { var u = list[i]; return fact(label, u ? C.value(p.a.get(u), k) : null, k, u ? names.get(u) : 'N/A', icon, color); };
     view.innerHTML = hero('เปรียบเทียบโรงพยาบาล', METRICS[m], [
-      box(SHORT[m] + ' สูงสุด', ranked, 0, m, 'fa-trophy', 0), box(SHORT[m] + ' ต่ำสุด', ranked, ranked.length - 1, m, 'fa-arrow-down-wide-short', 4),
+      box(SHORT[m] + ' สูงสุด', ranked, 0, m, 'fa-trophy', 0), box(SHORT[m] + ' ต่ำสุด', ranked, ranked.length - 1, m, 'fa-arrow-down-wide-short', 4)
+    ].concat(claim() ? [
+      fact('เฉลี่ยต่อโรงพยาบาล', val(all) / ranked.length, m, ranked.length + ' โรงพยาบาล', 'fa-hospital', 2),
+      { label: grow.length && grow[0][1] < 0 ? 'ลดน้อยที่สุด' : 'เพิ่มมากที่สุด', value: grow.length ? change(grow[0][1]) : 'N/A', unit: '', note: grow.length ? names.get(grow[0][0]) + ' · ปี ' + pair[1] + ' เทียบ ' + pair[0] : 'ต้องมีข้อมูลครบ 12 เดือน 2 ปี', icon: grow.length && grow[0][1] < 0 ? 'fa-arrow-trend-down' : 'fa-arrow-trend-up', color: 1 }
+    ] : [
       box('ร้อยละออกสูงสุด', byRate, 0, 'rate', 'fa-circle-check', 2), box('ร้อยละออกต่ำสุด', byRate, byRate.length - 1, 'rate', 'fa-hourglass-half', 1)
-    ]) + '<div class="main-grid">' +
+    ])) + '<div class="main-grid">' +
       card('col-12 c-blue', 'รายโรงพยาบาล แยกปีงบประมาณ: ' + METRICS[m], scopeText(), canvas('c1', true) + analysis([
         ranked.length > 1 && esc(names.get(ranked[0])) + ' สูงสุด ' + say(val(p.a.get(ranked[0]))) + ' · ' + esc(names.get(ranked[ranked.length - 1])) + ' ต่ำสุด ' + say(val(p.a.get(ranked[ranked.length - 1])))
       ]) + table('เปรียบเทียบหน่วยบริการ', [{ h: 'หน่วยบริการ' }].concat(ys.map(function (y) { return { h: 'ปี ' + y, num: 1, f: fmtFull, heat: 1 }; }), [{ h: 'รวม', num: 1, f: fmtFull }]),
         ranked.map(function (u) { return [names.get(u)].concat(ys.map(function (y) { return val(p.cell(u, y)); }), [val(p.a.get(u))]); }))) +
-      card('col-12 c-orange', 'อันดับร้อยละการออก Statement', scopeText(), '<ol class="rank">' + byRate.map(function (u, i) {
-        var t = p.a.get(u), r = C.rate(t);
-        return '<li><span class="no">' + (i + 1) + '</span><span class="who"><b>' + esc(names.get(u)) + '</b><small>ออกแล้ว ' + short(t.paid) + ' · ยังไม่ออก ' + short(t.pending) + ' บาท</small></span><span class="track"><span class="fill" style="width:' + Math.min(100, r || 0) + '%;background:' + unitColor(u) + '"></span></span><span class="pc">' + pct(r) + '</span></li>';
+      card('col-12 c-orange', claim() ? 'อันดับส่วนแบ่งยอดคำนวณ' : 'อันดับร้อยละการออก Statement', scopeText(), '<ol class="rank">' + (claim() ? ranked : byRate).map(function (u, i) {
+        var t = p.a.get(u), r = score(t);
+        return '<li><span class="no">' + (i + 1) + '</span><span class="who"><b>' + esc(names.get(u)) + '</b><small>' + (claim() ? 'ยอดคำนวณ ' + money1(t.calc) : 'ออกแล้ว ' + short(t.paid) + ' · ไม่ออก ' + short(t.pending) + ' บาท') + '</small></span><span class="track"><span class="fill" style="width:' + Math.min(100, r || 0) + '%;background:' + unitColor(u) + '"></span></span><span class="pc">' + pct(r) + '</span></li>';
       }).join('') + '</ol>') +
-      card('col-12 c-green', 'ร้อยละออก Statement รายปี', scopeText(), canvas('c2', true)) + '</div>';
+      card('col-12 c-green', claim() ? 'ส่วนแบ่งยอดคำนวณรายปี (รวมทุกโรงพยาบาลที่เลือก = 100%)' : 'ร้อยละออก Statement รายปี', scopeText(), canvas('c2', true)) + '</div>';
     var sets = function (get) { return ys.map(function (y) { return bar('ปีงบ ' + y, ranked.map(function (u) { return get(p.cell(u, y)); }), yearColor(y)); }); };
     var labels = ranked.map(function (u) { return names.get(u); });
     chart('c1', 'bar', labels, sets(val), { labels: false, log: isLog() });
-    chart('c2', 'bar', labels, sets(C.rate), { fmt: pct, full: pct, labels: false });
+    if (claim()) chart('c2', 'bar', ys.map(String), ranked.map(function (u) { return Object.assign(bar(names.get(u), ys.map(function (y) { return share(p.cell(u, y), byYear.get(y)); }), unitColor(u)), { borderRadius: 0 }); }),
+      { stacked: true, max: 100, fmt: pct, full: pct, tweak: function (cfg) { Object.assign(cfg.options.plugins.datalabels, { anchor: 'center', align: 'center', color: '#fff', display: function (c) { return c.dataset.data[c.dataIndex] >= 7; } }); } });
+    else chart('c2', 'bar', labels, sets(C.rate), { fmt: pct, full: pct, labels: false });
   }
 
   /* ---------- กองทุนย่อย ---------- */
@@ -294,11 +328,11 @@
       .filter(function (n) { return !q || (n + ' ' + Array.from(codes.get(n) || []).join(' ')).toLowerCase().indexOf(q) >= 0; });
     var share = function (n) { return m === 'rate' || !val(total) ? '' : ' คิดเป็น ' + pct(val(fy.a.get(n)) / val(total) * 100) + ' ของทั้งหมด'; };
     var detail = Array.from(C.group(rows, function (r) { return JSON.stringify([r[3], r[4]]); }, C.addF))
-      .map(function (e) { var k = JSON.parse(e[0]); return [k[0], k[1], C.catOf(D, k[1]), e[1].times].concat(money(e[1])); })
+      .map(function (e) { var k = JSON.parse(e[0]); return [k[0], k[1], C.catOf(D, k[1]), e[1].times].concat(money(e[1], total)); })
       .filter(function (r) { return shown.indexOf(r[0]) >= 0; }).sort(function (a, b) { return b[4] - a[4]; });
     var wide = { h: 'กองทุนย่อย', wrap: 1 }, yearCols = ys.map(function (y) { return { h: 'ปี ' + y, num: 1, f: fmtFull, heat: 1 }; });
     view.innerHTML = hero('กองทุนย่อย', METRICS[m], [
-      fact(METRICS[m], val(total), m, 'ร้อยละออก ' + pct(C.rate(total)), 'fa-sack-dollar', 0),
+      fact(METRICS[m], val(total), m, claim() ? 'เฉลี่ย ' + num(perTime(total)) + ' บาท/ครั้ง' : 'ร้อยละออก ' + pct(C.rate(total)), 'fa-sack-dollar', 0),
       fact('กองทุน' + SHORT[m] + 'สูงสุด', names.length ? val(fy.a.get(names[0])) : null, m, names[0] || 'N/A', 'fa-trophy', 1),
       fact('หมวด' + SHORT[m] + 'สูงสุด', cats.length ? val(cy.a.get(cats[0])) : null, m, cats[0] || 'N/A', 'fa-layer-group', 2),
       { label: 'กองทุนที่มีข้อมูล', value: num(fy.a.size), unit: 'กองทุน', note: num(total.times) + ' ครั้งบริการ', icon: 'fa-cubes', color: 4 }
@@ -320,7 +354,7 @@
       card('col-12 c-orange', 'กองทุน × โรงพยาบาล: ' + METRICS[m], sub,
         table('กองทุนรายโรงพยาบาล', [wide].concat(units.map(function (u) { return { h: u[1], num: 1, f: fmtFull, heat: 1 }; }), [{ h: 'รวม', num: 1, f: fmtFull }]),
           shown.map(function (n) { return [n].concat(units.map(function (u) { return val(fu.cell(n, u[0])); }), [val(fu.a.get(n))]); }))) +
-      card('col-12 c-blue', 'รายละเอียดกองทุนย่อย', sub, table('กองทุนย่อย', [wide, { h: 'รหัส' }, { h: 'หมวด' }, { h: 'ครั้ง', num: 1, f: num }].concat(MONEY), detail)) + '</div>';
+      card('col-12 c-blue', 'รายละเอียดกองทุนย่อย', sub, table('กองทุนย่อย', [wide, { h: 'รหัส' }, { h: 'หมวด' }, { h: 'ครั้ง', num: 1, f: num }].concat(moneyCols()), detail)) + '</div>';
     chart('c1', 'bar', top, [bar(METRICS[m], top.map(function (n) { return val(fy.a.get(n)); }), top.map(function (_, i) { return COLORS[i]; }))], { horizontal: true, log: isLog() });
     if (m === 'rate') chart('c2', 'bar', cats, [bar(METRICS[m], cats.map(function (c) { return val(cy.a.get(c)); }), cats.map(catColor))], {});
     else doughnut('c2', cy.a, cats, function (i) { return catColor(cats[i]); });
@@ -361,15 +395,20 @@
     var uneven = [O.y1, O.y2].filter(function (y) { return full.indexOf(y) < 0; });
     var pareto = m === 'rate' ? [] : C.rank(cp.a, m), sum = val(C.sum(rows, C.addF)), run = 0, cum = pareto.map(function (k) { return sum ? (run += val(cp.a.get(k))) / sum * 100 : null; });
     var n80 = cum.findIndex(function (v) { return v >= 80; }) + 1, px = pareto.slice(0, 20);
-    var bub = C.rank(p.a, 'calc').filter(function (k) { return p.a.get(k).calc > 0; }).slice(0, 40);
+    var bub = C.rank(p.a, 'calc').filter(function (k) { return p.a.get(k).calc > 0 && (!claim() || p.a.get(k).times > 0); }).slice(0, 40);
     var dims = Object.keys(DIMS).map(function (k) { return [k, DIMS[k]]; });
     var title = METRICS[m] + ' ตาม' + DIMS[X] + (S ? ' แยก' + DIMS[S] : '');
     var diffUnit = m === 'rate' ? function (v) { return (v > 0 ? '+' : '') + num(v, 1) + ' จุด'; } : m === 'times' ? function (v) { return (v > 0 ? '+' : '') + num(v); } : function (v) { return (v > 0 ? '+' : '') + baht(v); };
     var all = C.sum(rows, C.addF);
-    view.innerHTML = hero('วิเคราะห์หลายมิติ', METRICS[m], [
-      fact('ยอดคำนวณ', all.calc, 'calc', baht(all.calc) + ' บาท', 'fa-calculator', 0),
-      fact('ออก Statement แล้ว', all.paid, 'paid', baht(all.paid) + ' บาท', 'fa-circle-check', 4, [C.rate(all), pct(C.rate(all))]),
-      fact('ยังไม่ออก Statement', all.pending, 'pending', baht(all.pending) + ' บาท', 'fa-hourglass-half', 1),
+    view.innerHTML = hero('วิเคราะห์หลายมิติ', METRICS[m], claim() ? [
+      fact('ยอดคำนวณ', all.calc, 'calc', baht(all.calc) + ' บาท', 'fa-sack-dollar', 0),
+      fact('จำนวนครั้งบริการ', all.times, 'times', 'ตามตัวกรองที่เลือก', 'fa-hospital-user', 2),
+      perTimeBox(all, 'ยอดคำนวณ ÷ จำนวนครั้ง'),
+      { label: 'ขอบเขตที่เลือก', value: num(C.uniq(rows.map(KEY.fund)).length), unit: 'กองทุน', note: C.uniq(rows.map(KEY.unit)).length + ' โรงพยาบาล · ' + ys.length + ' ปี', icon: 'fa-cubes', color: 1 }
+    ] : [
+      fact('ออก Statement แล้ว', all.paid, 'paid', baht(all.paid) + ' บาท', 'fa-circle-check', 0, [C.rate(all), pct(C.rate(all))]),
+      fact('ไม่ออก Statement', all.pending, 'pending', baht(all.pending) + ' บาท · ' + OTHER_PAY, 'fa-right-left', 1),
+      fact('ยอดคำนวณ', all.calc, 'calc', baht(all.calc) + ' บาท', 'fa-calculator', 4),
       fact('จำนวนครั้งบริการ', all.times, 'times', C.uniq(rows.map(KEY.fund)).length + ' กองทุน · ' + C.uniq(rows.map(KEY.unit)).length + ' โรงพยาบาล · ' + ys.length + ' ปี', 'fa-hospital-user', 2)
     ]) + '<div class="filterbar"><label>แกนหลัก <select id="oX">' + options(dims, X) + '</select></label>' +
       '<label>แยกสีตาม <select id="oS">' + options([['', 'ไม่แยก']].concat(dims.filter(function (d) { return d[0] !== X; })), S) + '</select></label>' +
@@ -383,7 +422,7 @@
           Array.from(p.a.keys()).sort(function (a, b) { return X === 'year' || X === 'unit' ? (a < b ? -1 : 1) : (val(p.a.get(b)) || 0) - (val(p.a.get(a)) || 0); })
             .map(function (k) { return [text(X, k)].concat(S ? allS.slice(0, 30).map(function (s) { return val(p.cell(k, s)); }) : [], [val(p.a.get(k))]); }))) +
       (m === 'rate' ? '' : card('col-6 c-orange', 'สัดส่วนตาม' + DIMS[X] + ': ' + METRICS[m], sub, canvas('c2', 420))) +
-      card((m === 'rate' ? 'col-12' : 'col-6') + ' c-purple', 'ยอดคำนวณ × ร้อยละออก × จำนวนครั้ง', sub + ' · ขนาดวงกลม = จำนวนครั้ง · แกนนอนเป็นลอการิทึม', canvas('c3', 420)) +
+      card((m === 'rate' ? 'col-12' : 'col-6') + ' c-purple', claim() ? 'จำนวนครั้ง × เฉลี่ยต่อครั้ง × ยอดคำนวณ' : 'ยอดคำนวณ × ร้อยละออก × จำนวนครั้ง', sub + (claim() ? ' · ขนาดวงกลม = ยอดคำนวณ · ทั้งสองแกนเป็นลอการิทึม' : ' · ขนาดวงกลม = จำนวนครั้ง · แกนนอนเป็นลอการิทึม'), canvas('c3', 420)) +
       '</div>' + (ys.length < 2 ? '' : '<div class="filterbar"><label>เทียบปี <select id="oY2">' + options(ys.map(function (y) { return [y, y]; }), O.y2) + '</select></label><label>กับปี <select id="oY1">' + options(ys.map(function (y) { return [y, y]; }), O.y1) + '</select></label></div>') + '<div class="main-grid cont">' +
       (diff.length ? card('col-12 c-green', DIMS[cx] + 'ที่เพิ่มและลดมากที่สุด: ' + METRICS[m], 'ปี ' + O.y2 + ' เทียบปี ' + O.y1 + ' · ' + unitText() + fundText(), canvas('c4', 90 + bars.length * 27) + analysis([
         uneven.length && 'ปีงบ ' + uneven.join(', ') + ' มีข้อมูลไม่ครบ 12 เดือน ส่วนต่างจึงเทียบกันโดยตรงไม่ได้',
@@ -405,11 +444,15 @@
       var l = line(d.label, d.data, d.color); if (style === 'radar') l.backgroundColor = d.color + '22'; return l;
     }), Object.assign({ horizontal: !lineLike, stacked: style === 'stack' || style === 'share', log: isLog() && (style === 'group' || style === 'line'), labels: style === 'group' && series.length <= 5 }, style === 'share' ? { fmt: function (v) { return num(v, 0) + '%'; }, max: 100, tip: function (c) { return series[c.datasetIndex].label + ': ' + pct(c.raw) + ' (' + fmtFull(series[c.datasetIndex].raw[c.dataIndex]) + ')'; } } : {}));
     if (m !== 'rate') { var best = C.rank(p.a, m).slice(0, 8), byText = new Map(Array.from(p.a).map(function (e) { return [text(X, e[0]), e[1]]; })); doughnut('c2', byText, best.map(function (k) { return text(X, k); }), function (i) { return xColor(best[i], i); }); }
-    var most = Math.max.apply(null, bub.map(function (k) { return p.a.get(k).times; }).concat([1]));
-    chart('c3', 'bubble', [], bub.map(function (k, i) { var t = p.a.get(k); return { label: text(X, k), clip: false, data: [{ x: t.calc, y: C.rate(t), r: 5 + Math.sqrt(t.times / most) * 24 }], backgroundColor: xColor(k, i) + 'AA', borderColor: xColor(k, i) }; }), {
-      labels: false, tip: function (c) { var t = p.a.get(bub[c.datasetIndex]); return [text(X, bub[c.datasetIndex]), 'ยอดคำนวณ ' + baht(t.calc), 'ร้อยละออก ' + pct(C.rate(t)), 'จำนวนครั้ง ' + num(t.times)]; },
+    var size = claim() ? 'calc' : 'times', most = Math.max.apply(null, bub.map(function (k) { return p.a.get(k)[size]; }).concat([1]));
+    chart('c3', 'bubble', [], bub.map(function (k, i) { var t = p.a.get(k); return { label: text(X, k), clip: false, data: [{ x: claim() ? t.times : t.calc, y: claim() ? perTime(t) : C.rate(t), r: 5 + Math.sqrt(t[size] / most) * 24 }], backgroundColor: xColor(k, i) + 'AA', borderColor: xColor(k, i) }; }), {
+      labels: false, tip: function (c) { var t = p.a.get(bub[c.datasetIndex]); return [text(X, bub[c.datasetIndex]), 'ยอดคำนวณ ' + baht(t.calc), claim() ? 'เฉลี่ยต่อครั้ง ' + baht(perTime(t)) : 'ร้อยละออก ' + pct(C.rate(t)), 'จำนวนครั้ง ' + num(t.times)]; },
       tweak: function (cfg) {
         cfg.options.scales = { x: { type: 'logarithmic', title: { display: true, text: 'ยอดคำนวณ (บาท)' }, ticks: { callback: function (v) { return Math.log10(v) % 1 === 0 ? short(v) : ''; } } }, y: { min: 0, max: 105, title: { display: true, text: 'ร้อยละออก Statement' }, ticks: { callback: function (v) { return v > 100 ? '' : v + '%'; } } } };
+        if (claim()) {
+          var tick = function (v) { return Math.log10(v) % 1 === 0 ? short(v) : ''; };
+          cfg.options.scales = { x: { type: 'logarithmic', title: { display: true, text: 'จำนวนครั้ง' }, ticks: { callback: tick } }, y: { type: 'logarithmic', title: { display: true, text: 'ยอดคำนวณเฉลี่ยต่อครั้ง (บาท)' }, ticks: { callback: tick } } };
+        }
         cfg.options.plugins.legend.display = bub.length <= 12; cfg.options.plugins.tooltip.callbacks.title = function () { return ''; };
       }
     });
@@ -461,20 +504,20 @@
     Object.keys(ws).forEach(function (k) { var c = ws[k]; if (c && c.t === 'n' && Math.abs(c.v) !== Math.round(Math.abs(c.v))) c.z = '#,##0.00'; });
     XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
   }
-  function save(wb, name) { XLSX.writeFile(wb, 'statement-uc_' + name + '_' + new Date().toISOString().slice(0, 10) + '.xlsx'); }
+  function save(wb, name) { XLSX.writeFile(wb, 'statement-uc_' + group + '_' + name + '_' + new Date().toISOString().slice(0, 10) + '.xlsx'); }
   function exportAll() {
     if (!D) return;
-    var wb = XLSX.utils.book_new(), names = new Map(C.units(D));
-    addSheet(wb, 'รายเดือน', ['ปีงบประมาณ', 'รหัส', 'หน่วยบริการ', 'เดือน', 'ยอดคำนวณ', 'ออกแล้ว', 'ยังไม่ออก'],
-      C.filterM(D, F).map(function (r) { return [r[0], r[1], names.get(r[1]), C.MONTHS[r[3] - 1], r[4], r[5], r[6]]; }));
-    addSheet(wb, 'กองทุนย่อย (ทั้งปี)', ['ปีงบประมาณ', 'รหัส', 'หน่วยบริการ', 'กองทุนย่อย', 'รหัสกองทุน', 'ครั้ง', 'ยอดคำนวณ', 'ออกแล้ว', 'ยังไม่ออก'], fundRows());
+    var wb = XLSX.utils.book_new(), names = new Map(C.units(D)), cut = claim() ? -2 : undefined, trim = function (r) { return r.slice(0, cut); };
+    addSheet(wb, 'รายเดือน', ['ปีงบประมาณ', 'รหัส', 'หน่วยบริการ', 'เดือน', 'ยอดคำนวณ', 'ออกแล้ว', 'ไม่ออก'].slice(0, cut),
+      C.filterM(D, F).map(function (r) { return [r[0], r[1], names.get(r[1]), C.MONTHS[r[3] - 1], r[4], r[5], r[6]]; }).map(trim));
+    addSheet(wb, 'กองทุนย่อย (ทั้งปี)', ['ปีงบประมาณ', 'รหัส', 'หน่วยบริการ', 'กองทุนย่อย', 'รหัสกองทุน', 'ครั้ง', 'ยอดคำนวณ', 'ออกแล้ว', 'ไม่ออก'].slice(0, cut), fundRows().map(trim));
     save(wb, 'all');
   }
   function exportView(kind, parts, name) {
     var m = tab === 'quality' ? '' : METRICS[metric()] + ' · ';
     Exporter.run({
-      kind: kind, parts: parts, name: 'statement-uc_' + name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 60) + '_' + new Date().toISOString().slice(0, 10),
-      title: 'รายงานการชดเชยค่าบริการ Statement-UC จังหวัดแม่ฮ่องสอน', scope: m + scopeText(),
+      kind: kind, parts: parts, name: 'statement-uc_' + group + '_' + name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 60) + '_' + new Date().toISOString().slice(0, 10),
+      title: GROUPS[group].title + ' ' + GROUPS[group].em + ' จังหวัดแม่ฮ่องสอน', scope: m + scopeText(),
       foot: $('foot').textContent + ' · ข้อมูล ณ ' + $('asOf').textContent,
       drawChart: function (id, target) { return makers[id] && makers[id](target, 2); }
     });
@@ -491,12 +534,13 @@
   function render() {
     if (!D) return;
     charts.forEach(function (c) { c.destroy(); }); charts = []; makers = {}; sheets = [];
+    document.querySelectorAll('#groups button').forEach(function (b) { b.classList.toggle('active', b.dataset.group === group); });
     document.querySelectorAll('#tabs button').forEach(function (b) { b.hidden = hidden(b.dataset.tab); b.classList.toggle('active', b.dataset.tab === tab); });
     if (TABS.every(hidden)) { view.innerHTML = '<div class="state-box">ผู้ดูแลปิดทุกแท็บอยู่</div>'; return; }
     if (hidden(tab)) { tab = TABS.filter(function (t) { return !hidden(t); })[0]; return render(); }
     $('fundFilters').hidden = !isFund();
-    $('mMetric').parentNode.hidden = tab === 'quality';
-    fill('mMetric', Object.keys(METRICS).filter(function (k) { return k !== 'times' || isFund(); }).map(function (k) { return [k, METRICS[k]]; }), metric());
+    $('mMetric').parentNode.hidden = tab === 'quality' || metrics().length < 2;
+    fill('mMetric', metrics().map(function (k) { return [k, METRICS[k]]; }), metric());
     $('mLog').checked = isLog(); $('mLog').disabled = metric() === 'rate'; $('mLog').parentNode.hidden = tab === 'quality' || tab === 'overview';
     RENDER[tab]();
   }
@@ -554,16 +598,17 @@
       var last = C.years(D).slice(-1)[0];
       var n = C.uniq(D.monthly.filter(function (x) { return x[0] === last; }).map(function (x) { return x[3]; })).length;
       $('note').hidden = n >= 12;
-      $('note').textContent = 'ปีงบประมาณ ' + last + ' มีข้อมูล ' + n + ' เดือน และเดือนล่าสุดอาจยังออก Statement ไม่ครบ';
+      $('note').textContent = 'ปีงบประมาณ ' + last + ' มีข้อมูล ' + n + ' เดือน จึงเทียบยอดทั้งปีกับปีอื่นโดยตรงไม่ได้';
       filters(); render();
     } catch (e) { console.error(e); fail('โหลดข้อมูลไม่สำเร็จ กรุณากดโหลดใหม่'); }
   }
 
+  $('groups').onclick = function (e) { var b = e.target.closest('button'); if (b) { group = b.dataset.group; render(); } };
   $('tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } };
   ['fFrom', 'fTo'].forEach(function (id) { $(id).onchange = onMonth; });
-  $('mMetric').onchange = function () { F.metric = this.value; render(); };
+  $('mMetric').onchange = function () { picked[group] = this.value; render(); };
   $('mLog').onchange = function () { O.log = this.checked; render(); };
-  $('fReset').onclick = function () { F = defaults(); O.q = ''; O.log = false; filters(); render(); };
+  $('fReset').onclick = function () { F = defaults(); picked = {}; O.q = ''; O.log = false; filters(); render(); };
   view.onclick = function (e) {
     if (e.target.closest('[data-poster]')) return exportView('poster', [{ el: view.querySelector('.ig'), mode: 'all' }], 'infographic');
     var x = e.target.closest('[data-exp]');

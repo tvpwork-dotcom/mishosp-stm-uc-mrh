@@ -27,7 +27,7 @@
   }
   function coins(c) {
     var row = new Array(21).join(icon('fa-coins'));
-    return '<div class="ig-coins"><p>จากยอดคำนวณทุก 100 บาท <b>ออก Statement แล้ว ' + esc(c.text) + ' บาท</b></p><div class="row"><div class="off">' + row + '</div><div class="on" style="width:' + Math.max(0, Math.min(100, c.pct)).toFixed(2) + '%"><div>' + row + '</div></div></div></div>';
+    return '<div class="ig-coins"><p>' + esc(c.before) + ' <b>' + esc(c.text) + '</b></p><div class="row"><div class="off">' + row + '</div><div class="on" style="width:' + Math.max(0, Math.min(100, c.pct)).toFixed(2) + '%"><div>' + row + '</div></div></div></div>';
   }
   /** หน้าสรุปทั้งหน้า จัดเป็นรูป 16:9 ได้ด้วย Exporter (kind 'poster') */
   function poster(o) {

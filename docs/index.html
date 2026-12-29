@@ -12,7 +12,7 @@
   data-title="ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=0.4.0">
+<link rel="stylesheet" href="assets/css/style.css?v=0.5.0">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -40,7 +40,7 @@
       <button type="button" class="btn btn-primary" id="btnAll"><i class="fa-solid fa-file-excel"></i> ส่งออก Excel (ตามตัวกรอง)</button>
     </div>
   </header>
-  <nav class="tabbar"><div class="cat-row" id="tabs"><button type="button" data-tab="overview"><i class="fa-solid fa-chart-pie"></i><span><b>ภาพรวม</b><small>ยอดชดเชยและสัดส่วน</small></span></button><button type="button" data-tab="trend"><i class="fa-solid fa-chart-line"></i><span><b>แนวโน้ม</b><small>รายเดือน/รายปี</small></span></button><button type="button" data-tab="compare"><i class="fa-solid fa-hospital"></i><span><b>เปรียบเทียบ รพ.</b><small>7 หน่วยบริการ</small></span></button><button type="button" data-tab="fund"><i class="fa-solid fa-layer-group"></i><span><b>กองทุนย่อย</b><small>อันดับและรายละเอียด</small></span></button><button type="button" data-tab="multi"><i class="fa-solid fa-cubes"></i><span><b>วิเคราะห์หลายมิติ</b><small>เลือกแกนและรูปแบบเอง</small></span></button><button type="button" data-tab="quality"><i class="fa-solid fa-file-excel"></i><span><b>ตรวจสอบและส่งออก</b><small>คุณภาพข้อมูล</small></span></button></div></nav>
+  <nav class="tabbar"><div class="cat-row main-tabs" id="groups"><button type="button" data-group="claim"><i class="fa-solid fa-sack-dollar"></i><span><b>สรุปชดเชยจากยอดคำนวณ</b><small>รายได้จากการ Claim</small></span></button><button type="button" data-group="statement"><i class="fa-solid fa-file-invoice-dollar"></i><span><b>สรุปการชดเชยค่าบริการ Statement</b><small>ส่วนที่ออกและไม่ออก Statement</small></span></button></div><div class="sub-row" id="tabs"><button type="button" data-tab="overview"><i class="fa-solid fa-chart-pie"></i><span>ภาพรวม</span></button><button type="button" data-tab="trend"><i class="fa-solid fa-chart-line"></i><span>แนวโน้ม</span></button><button type="button" data-tab="compare"><i class="fa-solid fa-hospital"></i><span>เปรียบเทียบ รพ.</span></button><button type="button" data-tab="fund"><i class="fa-solid fa-layer-group"></i><span>กองทุนย่อย</span></button><button type="button" data-tab="multi"><i class="fa-solid fa-cubes"></i><span>วิเคราะห์หลายมิติ</span></button><button type="button" data-tab="quality"><i class="fa-solid fa-file-excel"></i><span>ตรวจสอบและส่งออก</span></button></div></nav>
   <div class="filterbar" id="filters" hidden>
     <label class="metric">แสดงยอด <select id="mMetric"></select></label>
     <div id="fYear"></div>
@@ -56,11 +56,11 @@
   <footer class="footer" id="foot">ที่มา: สำนักงานหลักประกันสุขภาพแห่งชาติ (Statement-UC)</footer>
 </div>
 <script src="config.js"></script>
-<script src="assets/js/calc.js?v=0.4.0"></script>
+<script src="assets/js/calc.js?v=0.5.0"></script>
 <script src="assets/js/auth.js" data-site="statement" data-title="ระบบรายงานข้อมูลการชดเชยค่าบริการในระบบหลักประกันสุขภาพแห่งชาติ"></script>
-<script src="assets/js/multiselect.js?v=0.4.0"></script>
-<script src="assets/js/export.js?v=0.4.0"></script>
-<script src="assets/js/infographic.js?v=0.4.0"></script>
-<script src="assets/js/app.js?v=0.4.2"></script>
+<script src="assets/js/multiselect.js?v=0.5.0"></script>
+<script src="assets/js/export.js?v=0.5.0"></script>
+<script src="assets/js/infographic.js?v=0.5.0"></script>
+<script src="assets/js/app.js?v=0.5.0"></script>
 </body>
 </html>

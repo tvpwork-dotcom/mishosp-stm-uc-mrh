@@ -122,7 +122,13 @@ td.up{color:#047857}td.down{color:#B91C1C}
 
 /* ---------- ธีมอินโฟกราฟิก ---------- */
 .cat-row button i{color:#fff;background:var(--t)}
-.cat-row button:nth-child(1){--t:#2563EB}.cat-row button:nth-child(2){--t:#F97316}.cat-row button:nth-child(3){--t:#10B981}.cat-row button:nth-child(4){--t:#E11D74}.cat-row button:nth-child(5){--t:#8B5CF6}.cat-row button:nth-child(6){--t:#0891B2}
+.cat-row button:nth-child(1){--t:#2563EB;--t2:#0EA5E9}.cat-row button:nth-child(2){--t:#C2410C;--t2:#EA580C}
+.main-tabs button{padding:12px 16px}.main-tabs button i{width:44px;height:44px;font-size:1.25rem}.main-tabs button b{font-size:1.08rem}.main-tabs button small{font-size:.82rem}
+.cat-row button.active{background:linear-gradient(90deg,var(--t),var(--t2))}
+.sub-row button{display:flex;align-items:center;gap:7px;flex:none;white-space:nowrap;padding:10px 14px;border:0;border-bottom:3px solid transparent;background:none;color:var(--text-muted);font-weight:600;font-size:.92rem;cursor:pointer}
+.sub-row button.active{color:#1D4ED8;border-color:#2563EB;font-weight:700}.sub-row button:hover{color:#1D4ED8}.sub-row button[hidden]{display:none}
+.filterbar[hidden]{display:none}
+@media(max-width:760px){.cat-row.main-tabs{grid-template-columns:1fr}.main-tabs button small{display:block}.sub-row{flex-wrap:wrap}.sub-row button{padding:8px 10px;font-size:.86rem}}
 .cat-row button:hover{border-color:var(--t)}
 .card{border-top-width:5px}.card h3::before{background:var(--c);box-shadow:0 6px 12px -6px var(--c)}
 .c-blue{--c:#2563EB}.c-green{--c:#059669}.c-orange{--c:#EA580C}.c-pink{--c:#DB2777}.c-purple{--c:#7C3AED}
