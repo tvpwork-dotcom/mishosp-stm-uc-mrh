@@ -34,6 +34,13 @@
       var top = n.getBoundingClientRect().top, h = Math.ceil(n.getBoundingClientRect().height);
       var bottom = function (e) { return e.getBoundingClientRect().bottom - top; };
       var breaks = Array.from(n.querySelectorAll('tbody tr,.chart-box,.analysis,.rank li,.tmap,.fp')).map(bottom).sort(function (a, b) { return a - b; });
+      /* กราฟยาวตัดหน้าได้ระหว่างรายการ ไม่ตัดกลางแท่ง */
+      made.forEach(function (c) {
+        if (!c || !c.canvas || !c.canvas.closest('.long')) return;
+        var y = c.canvas.getBoundingClientRect().top - top, ax = c.scales.y, step = ax.height / c.data.labels.length;
+        c.data.labels.forEach(function (_, i) { breaks.push(y + ax.top + step * (i + 1)); });
+      });
+      breaks.sort(function (a, b) { return a - b; });
       var tables = Array.from(n.querySelectorAll('table')).map(function (t) { var r = t.tHead.getBoundingClientRect(); return { y: r.top - top, h: r.height, end: bottom(t) }; });
       var scale = Math.min(2, 16000 / h, Math.sqrt(MAX_AREA / (wide * h)));
       var canvas = await html2canvas(n, { scale: scale, backgroundColor: '#ffffff', logging: false });

@@ -82,7 +82,7 @@ button.cat-btn,button.nav-btn{font:inherit;cursor:pointer}
 .cat-row button.active i{background:rgba(255,255,255,.2);color:#fff}.cat-row button.active small{color:#fff}
 .filterbar label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.86rem}
 .filterbar select,.filterbar input[type=search]{padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;max-width:260px}
-.chart-box.tall{height:380px}
+.chart-box.tall{height:380px}.long-tip{font-size:.8rem;color:#64748B;margin-bottom:6px}.export-holder .long-tip{display:none}.chart-box.long{height:640px;overflow:auto;border:1px solid var(--border);border-radius:10px}.export-holder .chart-box.long{height:auto;border:0}
 td.wrap{white-space:normal;min-width:220px}
 tfoot td{position:sticky;bottom:0;background:#F8FAFC;font-weight:800}
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.76rem;font-weight:700}
