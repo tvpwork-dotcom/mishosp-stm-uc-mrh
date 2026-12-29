@@ -532,6 +532,7 @@
     var yt = others.filter(function (y) { return months[y] === months[base]; }).pop() || others[others.length - 1] || 0;
     var against = function (y) { return 'ปี ' + y + ' เทียบ ' + base; }, pairText = !yt ? 'ต้องเลือกตั้งแต่ 2 ปี' : against(yt);
     var uneven = rate ? [] : others.filter(function (y) { return months[y] !== months[base]; });
+    var perNote = uneven.indexOf(yt) < 0 ? '' : ' (เฉลี่ยต่อเดือน)';
     var move = function (n, y) { return y ? C.delta(perMonth(n, y), perMonth(n, base), m) : null; };
     var chg = list.map(function (n) { return [n, move(n, yt)]; }).filter(function (d) { return d[1] != null; }).sort(function (a, b) { return b[1] - a[1]; });
     var drawn = !yt ? [] : chg.map(function (d) { return d[0]; }).concat(list.filter(function (n) { return move(n, yt) == null && others.some(function (y) { return move(n, y) != null; }); }));
@@ -550,8 +551,8 @@
     view.innerHTML = hero('เปรียบเทียบกองทุนย่อย', METRICS[m], [
       fact(list.length + ' กองทุนที่เปรียบเทียบ', val(picked), m, rate ? 'ทุกกองทุน ' + pct(C.rate(x.total)) : 'คิดเป็น ' + pct(x.share(picked, x.total)) + ' ของทุกกองทุน', 'fa-code-compare', 0),
       fact(SHORT[m] + 'สูงสุด', first ? val(x.fy.a.get(first)) : null, m, first || 'N/A', 'fa-trophy', 1),
-      { label: 'เพิ่มขึ้นมากที่สุด', value: up ? fmtDelta(up[1]) : 'N/A', unit: '', note: up ? up[0] + ' · ' + pairText : !yt ? pairText : 'ไม่มีกองทุนที่เพิ่มขึ้น', icon: 'fa-arrow-trend-up', color: 2 },
-      { label: 'ลดลงมากที่สุด', value: down ? fmtDelta(down[1]) : 'N/A', unit: '', note: down ? down[0] + ' · ' + pairText : !yt ? pairText : 'ไม่มีกองทุนที่ลดลง', icon: 'fa-arrow-trend-down', color: 3 }
+      { label: 'เพิ่มขึ้นมากที่สุด', value: up ? fmtDelta(up[1]) : 'N/A', unit: '', note: up ? up[0] + ' · ' + pairText + perNote : !yt ? pairText : 'ไม่มีกองทุนที่เพิ่มขึ้น', icon: 'fa-arrow-trend-up', color: 2 },
+      { label: 'ลดลงมากที่สุด', value: down ? fmtDelta(down[1]) : 'N/A', unit: '', note: down ? down[0] + ' · ' + pairText + perNote : !yt ? pairText : 'ไม่มีกองทุนที่ลดลง', icon: 'fa-arrow-trend-down', color: 3 }
     ]) + x.nav + '<div class="filterbar pick cmp"><label>เทียบครั้งละ <select id="oN">' + options(allYears.map(function (y, i) { return [i + 1, (i + 1) + ' ปี']; }), ys.length) + '</select></label><div class="yr" role="group" aria-label="ปีที่เปรียบเทียบ">' +
       allYears.map(function (y) { var on = inYears().indexOf(y) >= 0; return '<button type="button" data-yr="' + y + '" aria-pressed="' + on + '"' + (on ? ' class="active"' : '') + '>' + y + (haveMonths(y) < 12 ? ' (' + haveMonths(y) + ' เดือน)' : '') + '</button>'; }).join('') + '</div><div id="oUnits"></div><div id="oCmp"></div><span class="cmp-note">' +
       (auto ? 'แสดง ' + list.length + ' กองทุนแรกอัตโนมัติ เลือกเองได้สูงสุด ' + CMP_MAX + ' กองทุน' : chosen.length > CMP_MAX ? 'เลือกไว้ ' + chosen.length + ' กองทุน แสดง ' + CMP_MAX + ' กองทุนแรก' : 'เปรียบเทียบ ' + list.length + ' กองทุน') + ' · กดปีเพื่อเพิ่มหรือถอด</span></div><div class="main-grid">' +
