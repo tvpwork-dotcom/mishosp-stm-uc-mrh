@@ -210,7 +210,7 @@ function doGet() {
   try { requireAdmin_(); } catch (e) {
     return HtmlService.createHtmlOutput('<meta charset="utf-8"><p>ไม่มีสิทธิ์เข้าหน้าผู้ดูแล กรุณาใช้บัญชี Google ที่ได้รับสิทธิ์</p>');
   }
-  return HtmlService.createTemplateFromFile('Admin').evaluate().setTitle('ผู้ดูแลข้อมูล Statement-UC').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createTemplateFromFile('Admin').evaluate().setTitle('ผู้ดูแลข้อมูล Statement-UC จังหวัดแม่ฮ่องสอน').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 function include_(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
