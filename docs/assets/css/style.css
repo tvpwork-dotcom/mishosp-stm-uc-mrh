@@ -87,7 +87,10 @@ td.wrap{white-space:normal;min-width:220px}
 tfoot td{position:sticky;bottom:0;background:#F8FAFC;font-weight:800}
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.76rem;font-weight:700}
 .tag.ok{background:#ECFDF5;color:#047857}.tag.bad{background:#FEF2F2;color:#B91C1C}
-.header h1{max-width:760px}
+/* ชื่อระบบ: บรรทัดเดียวเมื่อพอ ไม่พอให้ตัดเฉพาะระหว่างวลี */
+.header h1{text-wrap:balance}.header h1 span{display:inline-block;white-space:nowrap}.header .brand{flex:1 1 auto;min-width:0}.header .header-side{flex:0 0 280px}
+@media(max-width:760px){.header .header-side{flex:none}.header h1{font-size:clamp(1rem,4.6vw,1.2rem)}}
+@media(max-width:350px){.header h1 span{white-space:normal}}
 a.btn{text-decoration:none}.btn[hidden]{display:none}
 td.up{color:#047857}td.down{color:#B91C1C}
 @media(max-width:760px){.cat-row button small{display:none}.filterbar label{width:100%;justify-content:space-between}.filterbar select,.filterbar input{flex:1;max-width:70%}.chart-box.tall{height:320px}}
