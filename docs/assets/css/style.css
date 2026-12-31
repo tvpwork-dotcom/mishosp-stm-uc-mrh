@@ -224,3 +224,17 @@ td .hp{display:block;font-size:.74rem;font-weight:600;color:#334155}
 /* ตารางข้อมูลใต้กราฟ */
 .chart-table{margin-top:10px}.chart-table .table-wrap{max-height:320px}
 .export-holder .chart-table .table-wrap{max-height:none}@media print{.chart-table .table-wrap{max-height:none}}
+/* เปรียบเทียบแบบอ่านง่าย */
+.cb{display:inline-block;width:100%;min-width:92px;color:#475569}.cb b{font-weight:500}.cb.hi{color:#0F172A}.cb.hi b{font-weight:800}
+.cb i{display:block;height:7px;margin:4px 0 0 auto;border-radius:4px}
+.cw{display:inline-block;padding:3px 8px;border-radius:7px}.cw.hi{background:#0F766E;color:#fff;font-weight:700}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;white-space:nowrap;background:#F1F5F9;color:#475569}.pill.up{background:#D1FAE5;color:#065F46}.pill.dn{background:#FFE4E6;color:#9F1239}
+.more{text-align:center}.more .btn{font-size:1rem;padding:12px 24px}.cmp-ctl select{max-width:min(520px,72vw)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.who button{display:flex;align-items:center;gap:14px;padding:14px 18px;border:2px solid #BFDBFE;border-radius:14px;background:#fff;color:#1E3A8A;font:inherit;text-align:left;cursor:pointer}
+.who i{font-size:1.5rem}.who b{display:block;font-size:1.05rem}.who small{color:#64748B}.who .active{background:linear-gradient(90deg,#1D4ED8,#0F766E);border-color:transparent;color:#fff}.who .active small{color:#E0F2FE}
+.boss{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.boss li{display:flex;gap:14px;padding:14px 16px;border:1px solid #DBEAFE;border-radius:14px;background:linear-gradient(135deg,#fff,#F0F9FF);line-height:1.65}
+.boss i{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2563EB,#0F766E);font-size:1.1rem}
+.boss b{display:block;color:#1E3A8A;font-size:1.02rem}.boss strong{font-size:1.08rem;color:#0F172A}
+@media(max-width:760px){.who button{padding:10px 12px;gap:10px}.who small{display:none}}@media print{.who,.more{display:none}}
