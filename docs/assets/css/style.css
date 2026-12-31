@@ -221,3 +221,6 @@ td .hp{display:block;font-size:.74rem;font-weight:600;color:#334155}
 .cmp-ctl{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}.cmp-ctl label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.86rem}.cmp-ctl select{padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit}
 @media(max-width:760px){.cmp-ctl{margin-left:0;width:100%}.fv button:last-child:nth-child(odd){grid-column:1/-1}}
 @media print{.fv,.pick,.cmp-ctl{display:none}.fp{break-inside:avoid}}
+/* ตารางข้อมูลใต้กราฟ */
+.chart-table{margin-top:10px}.chart-table .table-wrap{max-height:320px}
+.export-holder .chart-table .table-wrap{max-height:none}@media print{.chart-table .table-wrap{max-height:none}}

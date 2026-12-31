@@ -24,6 +24,8 @@
     holder.className = 'export-holder'; holder.style.width = WIDTH + 'px';
     drop(n, '.tools,.card-exp,.ig-save');
     if (part.mode === 'chart') drop(n, '.table-wrap');
+    /* ทั้งแท็บ: ตารางยาวใต้กราฟซ้ำกับตารางสรุปของแท็บ จึงไม่ใส่ (ส่งออกแยกได้จากปุ่มของตารางนั้น) */
+    if (part.mode === 'all') n.querySelectorAll('.chart-table').forEach(function (t) { if (t.querySelectorAll('tbody tr').length > 15) t.remove(); });
     if (part.mode === 'table') drop(n, '.chart-box,.analysis,.rank,.tmap,.tmap-key,.fp-grid');
     holder.appendChild(n); document.body.appendChild(holder);
     try {
